@@ -43,12 +43,16 @@ test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   for (const key of ["backspace", "toggle", "escape", "boundary", "break"]) assert.equal(s.press(key).handled, false);
 });
 
-test("한 자음 키를 두 번 치면 채팅 자모, F2로 영문", () => {
+test("같은 자음 두 번과 흔한 초성체는 채팅 자모, F2로 영문", () => {
   for (const raw of ["dd", "ss", "rr", "tt", "qq", "gg"]) {
     assert.equal(candidate(raw).text, compose(raw));
     assert.equal(candidate(raw, "en").text, raw);
   }
-  for (const raw of ["dz", "add", "odd", "mm"]) assert.equal(candidate(raw).text, raw);
+  for (const raw of ["dz", "rt", "wt", "cz", "gd", "fd", "tr", "af"]) {
+    assert.equal(candidate(raw).text, compose(raw));
+    assert.equal(candidate(raw, "en").text, raw);
+  }
+  for (const raw of ["re", "dr", "ac", "add", "odd", "mm", "rtx"]) assert.equal(candidate(raw).text, raw);
 });
 
 test("입력 중인 단어 아래에 F2로 바뀔 다른 쪽 글자", () => {

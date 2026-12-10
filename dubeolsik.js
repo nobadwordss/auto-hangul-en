@@ -403,6 +403,14 @@ var Dubeolsik = (() => {
     spelling.set(combined, spelling.get(parts[0]) + spelling.get(parts[1]));
   }
 
+  // Common chat abbreviations of two initials (ㅇㅋ 오케이, ㄱㅅ 감사, ㅈㅅ 죄송,
+  // ㅊㅋ 축하, ㅎㅇ 하이, ㅂㅇ 바이, ㅇㅈ 인정, ㄹㅇ 리얼, ㅅㄱ 수고, ㄱㅊ 괜찮,
+  // ㅁㄹ 몰라). No open frequency data has them, so they are listed by hand.
+  // Left out where the keys are a more common English word: ㄱㄷ re, ㅇㄱ dr,
+  // ㅇㄷ de, ㅁㅊ ac, ㅎㄹ gf.
+  const chatInitials = new Set("ㅇㅋ ㄱㅅ ㅈㅅ ㅊㅋ ㅎㅇ ㅂㅇ ㅇㅈ ㄹㅇ ㅅㄱ ㄱㅊ ㅁㄹ".split(" ")
+    .map(word => Array.from(word, char => spelling.get(char)).join("")));
+
   function koreanKeys(word) {
     let raw = "";
     for (const syllable of word) {
@@ -598,7 +606,7 @@ var Dubeolsik = (() => {
     const lower = raw.toLowerCase();
     // One consonant key pressed twice is chat jamo (ㅇㅇ, ㄴㄴ, ㄱㄱ), however
     // common the letters are as an English abbreviation.
-    if (!override && /^([qwertasdfgzxcv])\1$/.test(raw)) return { language: "ko", text: compose(raw), englishKeys: 0 };
+    if (!override && (/^([qwertasdfgzxcv])\1$/.test(raw) || chatInitials.has(raw))) return { language: "ko", text: compose(raw), englishKeys: 0 };
     // A capital after the first letter is a shifted jamo: dO is 얘, not "do".
     if (override === "en" || (!override && ((englishWords.has(lower) && /^.[a-z]*$/.test(raw)) || /^[A-Z]+$/.test(raw) ||
         (ambiguousEnglish.has(lower) && (raw === lower ||
