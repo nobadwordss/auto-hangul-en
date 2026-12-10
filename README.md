@@ -51,6 +51,8 @@ sudo make install-fcitx5
 2. Fcitx 설정에서 **한영 자동 입력기**를 추가합니다. 목록에 없으면 ‘현재 언어만 표시’를 끕니다.
 3. Ctrl+Space 또는 한/영 키로 자동 입력기와 일반 키보드를 오갑니다. 입력한 키를 그대로 보내려면 일반 키보드를 선택합니다.
 
+KDE판은 격리한 KWin 6.8과 Fcitx 5.1.23 세션에서 검사했고, 실제 Plasma 데스크톱에서는 아직 확인하지 않았습니다. 문제가 있으면 이슈로 알려 주세요.
+
 GTK 터미널은 처음 입력할 때 일반 키보드로 바뀝니다. Konsole은 터미널로 알리지 않아 자동 입력기로 시작합니다. 비밀번호 프롬프트에서 변환하지 않는 동작은 두 터미널 모두 같습니다. 단, GTK 앱에 `GTK_IM_MODULE=fcitx`를 설정하면 GTK 터미널도 터미널로 인식되지 않습니다.
 
 조합 중에 쓰는 키는 위 표와 같습니다. `bash tests/kde.sh`는 격리된 KWin 세션에서 KWin이 실행한 Fcitx로 Qt 6, GTK 3, GTK 4 입력란과 Konsole, GTK 터미널을 검사합니다. 설치하지 않은 빌드는 `make install-fcitx5 DESTDIR=<폴더>` 후 `bash tests/kde.sh <폴더>`로 검사합니다. 실행에는 kwin, konsole, libei, python3-pyqt6, python3-gobject, vte291-gtk4, yad, zenity도 필요합니다.
@@ -69,3 +71,10 @@ PC 브라우저에서 `index.html`을 열고 키보드를 영문 QWERTY로 설�
 - 물리 키보드에서 직접 입력한 영문자에 적용됩니다. 붙여넣기와 운영체제 IME 조합 입력은 브라우저가 처리합니다.
 
 두벌식 조합과 언어 판정은 `dubeolsik.js`, 입력란의 편집 처리는 `editor.js`에 있습니다. 조합 및 판정 검사는 `node --test dubeolsik.test.js`, 고정 문장의 정확도 검사는 `node tests/accuracy.js`로 실행합니다.
+
+## 라이선스
+
+코드는 [MIT](LICENSE)입니다. 다음은 각 출처의 라이선스를 따릅니다.
+
+- `dubeolsik.js`의 생성 단어표 `additionalSyllables`, `ambiguousEnglish`: [wordfreq](https://github.com/rspeer/wordfreq) 3.1.1(Robyn Speer)과 [FrequencyWords](https://github.com/hermitdave/FrequencyWords)(Hermit Dave)의 빈도 데이터로 만들었습니다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 따릅니다. 생성할 때 한국어 한 음절이 사전 표제어인지 확인하려고 hunspell-ko 사전도 참고합니다. 만드는 방법은 [정확도 문서](docs/accuracy.ko.md)에 있습니다.
+- `tests/data`의 평가 문장: 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [tests/data/README.md](tests/data/README.md)에 있습니다.
