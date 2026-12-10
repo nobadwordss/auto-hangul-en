@@ -425,56 +425,11 @@ var Dubeolsik = (() => {
     return root;
   }
   const particleTrie = endingTrie(particles);
-  let longestKnownStem = Math.max(...Array.from(knownStems, word => word.length));
-
-  // What this writer corrected. "en": lowercase keys kept in English after F2
-  // (dnf instead of 울). "stem": Latin typed before Hangul with Shift+Space
-  // (deb, then 패키지). These come first, and choosing Hangul with F2 forgets them.
-  const learned = { en: new Set(), stem: new Set() };
-  const learnedLimit = 1000;
-  function learn(kind, keys, on = true) {
-    const words = learned[kind];
-    if (on === words.has(keys)) return false;
-    if (!on) {
-      words.delete(keys);
-      return true;
-    }
-    words.add(keys);
-    if (words.size > learnedLimit) words.delete(words.values().next().value);
-    if (kind === "stem") longestKnownStem = Math.max(longestKnownStem, keys.length);
-    return true;
-  }
-  // Replaces what was learned before.
-  function loadLearned(text) {
-    learned.en.clear();
-    learned.stem.clear();
-    for (const line of String(text || "").split("\n")) {
-      const match = /^(en|stem) ([a-z]{1,30})$/.exec(line.trim());
-      if (match) learn(match[1], match[2]);
-    }
-  }
-  function learnedText() {
-    let text = "# Auto Hangul: words corrected while typing. Delete a line to forget it.\n";
-    for (const kind of ["en", "stem"]) for (const keys of learned[kind]) text += `${kind} ${keys}\n`;
-    return text;
-  }
-  // The longest learned stem followed by complete Hangul.
-  function learnedSplit(raw) {
-    const lower = raw.toLowerCase();
-    for (let split = Math.min(raw.length - 1, longestKnownStem); split > 0; split--) {
-      if (!learned.stem.has(lower.slice(0, split))) continue;
-      const tail = compose(raw.slice(split));
-      if (/^[a-zQWERTOP]+$/.test(raw.slice(split)) && /^[가-힣]+$/.test(tail)) {
-        return { language: "mixed", text: raw.slice(0, split) + tail, englishKeys: split, stem: lower.slice(0, split) };
-      }
-    }
-    return null;
-  }
+  const longestKnownStem = Math.max(...Array.from(knownStems, word => word.length));
   const nounTrie = endingTrie(attachedNouns);
 
   function plausibleStem(stem, suffixKeys) {
-    const lower = stem.toLowerCase();
-    if (/^[A-Z]+$/.test(stem) || englishWords.has(lower) || knownStems.has(lower) || learned.stem.has(lower)) return true;
+    if (/^[A-Z]+$/.test(stem) || englishWords.has(stem.toLowerCase()) || knownStems.has(stem.toLowerCase())) return true;
     // For unfamiliar names require stronger evidence: an English-looking stem
     // and an ending unlikely in English. In particular, "work" ends in 가 (rk).
     if (stem.length < 3 || !/[aeiouy]/i.test(stem)) return false;
@@ -641,11 +596,6 @@ var Dubeolsik = (() => {
 
   function candidate(raw, override = null) {
     const lower = raw.toLowerCase();
-    if (!override && learned.en.has(raw)) return { language: "en", text: raw, englishKeys: raw.length };
-    if (!override) {
-      const split = learnedSplit(raw);
-      if (split) return split;
-    }
     // A capital after the first letter is a shifted jamo: dO is 얘, not "do".
     if (override === "en" || (!override && ((englishWords.has(lower) && /^.[a-z]*$/.test(raw)) || /^[A-Z]+$/.test(raw) ||
         (ambiguousEnglish.has(lower) && (raw === lower ||
@@ -779,34 +729,16 @@ var Dubeolsik = (() => {
     return (override || automatic) === "ko" ? "en" : "ko";
   }
 
-  // Learn from a committed word: F2 to English or Hangul, or Latin then
-  // Shift+Space then Hangul. Returns true when the learned words changed.
-  function remember(raw, override, chosen, latinBefore) {
-    if (override === "ko") {
-      const split = learnedSplit(raw);
-      const english = learn("en", raw, false);
-      return (split ? learn("stem", split.stem, false) : false) || english;
-    }
-    if (override === "en" && /^[a-z]{2,}$/.test(raw) && candidate(raw).language !== "en") return learn("en", raw);
-    if (latinBefore && chosen.language === "ko") return learn("stem", latinBefore);
-    return false;
-  }
-
   // One word is composed at a time; every separator commits it.
   class TypingSession {
     constructor() { this.reset(); }
     reset() {
-      this.clear();
-      this.latinBefore = "";
-    }
-    clear() {
       this.raw = "";
       this.override = null;
     }
     press(key) {
       let commit = "";
       let handled = true;
-      let changed = false;
       if (/^[a-z]$/i.test(key)) {
         this.raw += key;
       } else if (key === "backspace" && this.raw) {
@@ -816,22 +748,15 @@ var Dubeolsik = (() => {
         this.override = nextOverride(this.raw, this.override);
       } else {
         handled = Boolean(this.raw) && (key === "boundary" || key === "escape");
-        let latin = "";
-        if (this.raw && key !== "escape") {
-          const chosen = candidate(this.raw, this.override);
-          commit = chosen.text;
-          changed = remember(this.raw, this.override, chosen, this.latinBefore);
-          if (key === "boundary" && chosen.language === "en" && /^[a-z]{2,}$/i.test(this.raw)) latin = this.raw.toLowerCase();
-        }
-        this.clear();
-        this.latinBefore = latin;
+        if (this.raw && key !== "escape") commit = candidate(this.raw, this.override).text;
+        this.reset();
       }
       const current = this.raw ? candidate(this.raw, this.override) : null;
       return { commit, handled, text: current?.text || "",
-        language: current?.language, forced: Boolean(this.override), learned: changed };
+        language: current?.language, forced: Boolean(this.override) };
     }
   }
-  return { compose, candidate, nextOverride, TypingSession, loadLearned, learnedText };
+  return { compose, candidate, nextOverride, TypingSession };
 })();
 
 if (typeof module !== "undefined") module.exports = Dubeolsik;

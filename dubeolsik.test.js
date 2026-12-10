@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { compose, candidate, nextOverride, TypingSession, loadLearned, learnedText } = require("./dubeolsik");
+const { compose, candidate, nextOverride, TypingSession } = require("./dubeolsik");
 const { encode } = require("./tests/replay-keys");
 
 const keysOf = text => Array.from(text, encode).join("");
@@ -30,8 +30,7 @@ test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   const s = new TypingSession();
   typeInto(s, "2티");
   assert.equal(s.press("toggle").text, "xl");
-  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", language: undefined, forced: false, learned: true });
-  loadLearned("");
+  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", language: undefined, forced: false });
   typeInto(s, "학");
   assert.equal(s.press("backspace").text, "하");
   const cancelled = s.press("escape");
@@ -179,39 +178,4 @@ test("수량·단위 및 짧은 소문자 약어와 뒤따르는 한국어", () 
   for (const word of ["몇", "몇몇", "많은", "많이", "어근", "만세", "수고", "sleuthkit와", "android", "township", "AUC"]) {
     assert.equal(candidate(Array.from(word, encode).join("")).text, word);
   }
-});
-
-test("직접 고친 단어를 기억하고 F2로 한글을 고르면 잊음", () => {
-  loadLearned("");
-  const s = new TypingSession();
-  const type = keys => {
-    let output = "";
-    let learned = false;
-    for (const key of keys) {
-      const r = s.press(key);
-      output += r.commit;
-      learned ||= r.learned;
-    }
-    return [output, learned];
-  };
-  assert.deepEqual(type([..."dnf", "space"]), ["울", false]);
-  assert.deepEqual(type([..."dnf", "toggle", "space"]), ["dnf", true]);
-  assert.deepEqual(type([..."dnf", "space"]), ["dnf", false]);
-  assert.equal(candidate("dnfdl").text, "울이"); // only the word itself
-  assert.deepEqual(type([..."debvozlwl", "space"]), ["debvozlwl", false]);
-  assert.deepEqual(type([..."deb", "boundary", ..."vozlwl", "space"]), ["deb패키지", true]);
-  assert.deepEqual(type([..."debvozlwl", "space"]), ["deb패키지", false]);
-  assert.deepEqual(type([..."debdmfh", "space"]), ["deb으로", false]);
-  // Latin then Latin, or Shift+Space then cancel, teaches nothing.
-  assert.deepEqual(type([..."npm", "boundary", ..."run", "space"]), ["npmrun", false]);
-  assert.deepEqual(type([..."npm", "boundary", "escape", ..."dmfh", "space"]), ["npm으로", false]);
-  assert.equal(learnedText().split("\n").filter(line => line && !line.startsWith("#")).join(","), "en dnf,stem deb");
-  assert.deepEqual(type([..."dnf", "toggle", "space"]), ["울", true]);
-  assert.deepEqual(type([..."debvozlwl", "toggle", "toggle", "space"]), ["ㅇ듀패키지", true]);
-  assert.equal(learnedText().includes("\nen ") || learnedText().includes("\nstem "), false);
-  loadLearned("en dnf\nstem deb\nen DNF\nstem ../x\n# note\nen " + "a".repeat(31));
-  assert.equal(candidate("dnf").text, "dnf");
-  assert.equal(candidate("debvozlwl").text, "deb패키지");
-  assert.equal(learnedText().split("\n").length, 4);
-  loadLearned("");
 });

@@ -231,14 +231,6 @@ def terminal_lines(gtk):
     return steps
 
 
-def learning():
-    type_text("dnf")
-    tap("F2")  # keep it in English
-    type_text(" deb")
-    tap("shift+space")  # Latin, then Hangul
-    type_text("vozlwl dnf debvozlwl")
-
-
 def click_away():
     type_text("gkrh")
     seat.click(600, 400)  # the second field
@@ -268,13 +260,6 @@ try:
             run(f"GTK terminal, {label}:", [sys.executable, __file__, "--vte"], terminal_lines(not modules),
                 "sudo dnf upgrade|한글|dkssudgktpdy|한글" if not modules else "한글|한글|dkssudgktpdy|한글", modules),
         ]
-    # Last: it changes later results. Codex+에서 in editing() taught "codex".
-    results.append(run("Learned words:", qt, learning, ["dnf deb패키지 dnf deb패키지", "", ""], {}))
-    saved = Path(os.environ["XDG_DATA_HOME"]) / "auto-hangul-en" / "learned.txt"
-    lines = [line for line in saved.read_text().splitlines() if not line.startswith("#")]
-    mode = saved.stat().st_mode & 0o777
-    results.append(lines == ["en dnf", "stem codex", "stem deb"] and mode == 0o600)
-    print("ok   " if results[-1] else "FAIL ", "Learned words file:", lines, oct(mode), file=log)
     if all(results):
         print("All KDE checks passed", file=log)
 except Exception as error:

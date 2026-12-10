@@ -4,8 +4,6 @@ const editor = document.querySelector("#editor");
 const toggle = document.querySelector("#toggle");
 const mode = document.querySelector("#mode");
 const session = new Dubeolsik.TypingSession();
-const learnedKey = "auto-hangul-learned";
-try { Dubeolsik.loadLearned(localStorage.getItem(learnedKey)); } catch (_) {}
 let anchor = null;
 let preview = "";
 let editing = false;
@@ -29,7 +27,6 @@ function apply(action) {
   const start = anchor ?? editor.selectionStart;
   const end = anchor === null ? editor.selectionEnd : anchor + preview.length;
   const result = session.press(action);
-  if (result.learned) try { localStorage.setItem(learnedKey, Dubeolsik.learnedText()); } catch (_) {}
   const insert = result.commit + result.text;
   if (!result.handled && !preview && !insert) {
     reset();

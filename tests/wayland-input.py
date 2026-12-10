@@ -150,7 +150,7 @@ def replay_corpus(proc):
 
 
 def check(app, hidden=False, korean=False):
-    args = [app.replace("other-password", "zenity").replace("learning", "zenity"), "--entry", "--title=IME Wayland test", "--text=Input"]
+    args = [app.replace("other-password", "zenity"), "--entry", "--title=IME Wayland test", "--text=Input"]
     if app in ("password-probe", "tab-probe", "corpus-probe", "terminal-probe"):
         args = [sys.executable, __file__, "--" + app]
     elif hidden:
@@ -202,15 +202,6 @@ def check(app, hidden=False, korean=False):
                 os.close(waiting)
                 type_text(" gksrmf")
                 expected = "dkssudgktpdy 한글"
-            elif app == "learning":
-                type_text("dnf")
-                tap(0xffbf)  # F2: keep it in English
-                type_text(" deb")
-                key(0xffe1, True)  # Shift+Space: Latin, then Hangul
-                tap(32)
-                key(0xffe1, False)
-                type_text("vozlwl dnf debvozlwl")
-                expected = "dnf deb패키지 dnf deb패키지"
             elif app == "tab-probe":
                 type_text("TVdptj xl ")
                 tap(0xff09)  # Tab: commit and move to the next field
@@ -245,9 +236,8 @@ def check(app, hidden=False, korean=False):
                 type_text("mdlsk dhffptvdptj")
                 type_text(" Rmx dudghkzz tvdptj YHandur mm anrpkg")
                 type_text(" mtkdlwm 183/76 work did 2xl")
-                tap(0xffbf)  # F2: xl is learned as English...
+                tap(0xffbf)  # F2
                 type_text(", xl")
-                tap(0xffbf)  # ...until F2 chooses 티 again
                 expected = "Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
                 expected += " 채널A 채널A에서 갤럭시S"
                 expected += " 몇m이나 올레tv에서"
@@ -297,12 +287,6 @@ try:
         check(app, hidden=True)
     if os.environ.get("IME_WAYLAND_CASES"):
         check("corpus-probe")
-    check("learning")  # last: it changes later results. Codex+에서 earlier taught "codex".
-    saved = Path(os.environ["XDG_DATA_HOME"]) / "auto-hangul-en" / "learned.txt"
-    lines = [line for line in saved.read_text().splitlines() if not line.startswith("#")]
-    if lines != ["en dnf", "stem codex", "stem deb"] or saved.stat().st_mode & 0o777 != 0o600:
-        raise AssertionError(f"Learned words file: {lines} {oct(saved.stat().st_mode)}")
-    print("Learned words saved:", lines, flush=True)
     # Meta may be mapped to a physical Mod on this seat. Test the IBus bit directly.
     gi.require_version("IBus", "1.0")
     from gi.repository import IBus
