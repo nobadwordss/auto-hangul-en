@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component>
+  <name>org.freedesktop.IBus.AutoHangulEn</name>
+  <description>Automatic Hangul and English input</description>
+  <exec>/usr/share/auto-hangul-en/engine.js</exec>
+  <version>0.1</version>
+  <engines>
+    <engine>
+      <name>auto-hangul-en</name>
+      <language>ko</language>
+      <longname>한영 자동 입력기</longname>
+      <description>두벌식 한글과 QWERTY 영문 자동 전환</description>
+      <layout>us</layout>
+      <symbol>한A</symbol>
+      <icon>input-keyboard</icon>
+    </engine>
+  </engines>
+</component>

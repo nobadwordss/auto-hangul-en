@@ -1,0 +1,5 @@
+<gresources>
+  <gresource prefix="/ime">
+    <file compressed="true">dubeolsik.js</file>
+  </gresource>
+</gresources>
