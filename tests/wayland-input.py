@@ -155,8 +155,8 @@ def check(app, hidden=False, korean=False):
                 type_text("tkdlwm Codexdptjsms")
                 expected = "TV에서 티 |사이즈 Codex에서는"
             elif korean:
-                type_text("gmlstor xl rndlq. qhxhd xl wkf dksskdy")
-                expected = "흰색 티 구입. 보통 티 잘 안나요"
+                type_text("gmlstor xl rndlq. vlt whgdk qnxsms dht")
+                expected = "흰색 티 구입. 핏 좋아 붙는 옷"
             elif hidden:
                 if app != "password-probe":
                     switch_source("auto-hangul-en-raw")
@@ -164,8 +164,8 @@ def check(app, hidden=False, korean=False):
                 tap(0xff08)
                 expected = "gkrh-90"
             else:
-                type_text("xl ")
-                tap(0xff1b)  # Cancel held word; Esc must not reach the dialog.
+                type_text("xl")
+                tap(0xff1b)  # Cancel the word; Esc must not reach the dialog.
                 type_text("Claude Code gkrh Codex rmflrh Grok go")
                 tap(0xffbf)  # F2
                 type_text(" gkr")
@@ -181,19 +181,15 @@ def check(app, hidden=False, korean=False):
                 type_text(" aucm")
                 tap(0xff08)  # Return to 몇, then retype the unit and particle.
                 type_text("mdlsk dhffptvdptj")
-                type_text(" Rmx dudghkzz tvdptj YHandur mm anrpkg qkfcgeh")
-                type_text(" mtkdlwm tkdlwmsms xl, xl tkdlwm, gmls xl gkswkd")
-                type_text(" 183/76 xl, 2xl, fpdldjem xl tkdlwm, xl dksdp")
-                type_text(" tkdlwm: xl, fhrh xl tkdlwm, qhxhd xl wkf dksskdy")
-                type_text(" gmlstor xl rndlq")
+                type_text(" Rmx dudghkzz tvdptj YHandur mm anrpkg")
+                type_text(" mtkdlwm 183/76 work did 2xl")
+                tap(0xffbf)  # F2
+                type_text(", xl")
                 expected = "Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
                 expected += " 채널A 채널A에서 갤럭시S"
                 expected += " 몇m이나 올레tv에서"
-                expected += " 끝 영화ㅋㅋ tv에서 YH무역 mm 무게kg 발cg도"
-                expected += " m사이즈 사이즈는 xl, xl 사이즈, 흰 티 한장"
-                expected += " 183/76 xl, 2xl, 레이어드 티 사이즈, 티 안에"
-                expected += " 사이즈: xl, 로고 티 사이즈, 보통 티 잘 안나요"
-                expected += " 흰색 티 구입"
+                expected += " 끝 영화ㅋㅋ tv에서 YH무역 mm 무게kg"
+                expected += " m사이즈 183/76 work did 2xl, 티"
             tap(0xff0d)  # Return
             actual = proc.communicate(timeout=6)[0].rstrip("\n")
             protocol = trace.read_text(errors="replace")

@@ -50,9 +50,7 @@ static gboolean process_key(IBusEngine *engine, guint key, guint code, guint sta
     const char *action = "break";
     char letter[] = { (char)key, 0 };
     if (!(state & shortcuts)) {
-        if ((key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z') ||
-            (key >= '0' && key <= '9') || key == ',' || key == '.' || key == '/' || key == '~' || key == '-' ||
-            key == ':' || key == '(') action = letter;
+        if ((key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')) action = letter;
         else if (key == IBUS_KEY_space) action = state & IBUS_SHIFT_MASK ? "boundary" : "space";
         else if (key == IBUS_KEY_F2) action = "toggle";
         else if (key == IBUS_KEY_BackSpace) action = "backspace";

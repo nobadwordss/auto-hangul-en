@@ -2,98 +2,49 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { compose, detect, candidate, nextOverride } = require("./dubeolsik");
+const { compose, candidate, nextOverride, TypingSession } = require("./dubeolsik");
 const { encode } = require("./tests/replay-keys");
-const { TypingSession } = require("./dubeolsik");
+
+const keysOf = text => Array.from(text, encode).join("");
 
 function typeInto(session, text) {
   let output = "";
-  for (const key of Array.from(text, encode).join("")) {
-    const r = session.press(key === " " ? "space" : /^[a-z0-9,./~:(-]$/i.test(key) ? key : "break");
+  for (const key of keysOf(text)) {
+    const r = session.press(key === " " ? "space" : key);
     output += r.commit + (r.handled ? "" : key);
   }
   return output;
 }
 
-test("사이즈 판정과 명시적인 티 문맥을 보존", () => {
-  for (const text of ["사이즈는 xl", "xl 사이즈로 주세요", "m사이즈를 주문", "평소 xl 입었어요",
-    "흰 티 한장", "면 티 사이즈", "xl로 주문했어요", "사이즈는. 티", "사이즈는 하나 둘 티"]) {
-    const session = new TypingSession();
-    assert.equal(typeInto(session, text) + session.press("break").commit, text);
-  }
-});
-
-test("숫자와 치수 구분자를 보존하고 옷을 가리키는 티를 구별", () => {
-  for (const text of ["2xl", "3xl로", "183/76 xl", "183/76. 티", "사이즈로 티 몇개",
-    "레이어드 티 사이즈", "실켓 티 구매", "보통 티 105"]) {
+test("공백과 문장 부호는 바로 확정하고 앞뒤 단어는 판정에 쓰지 않음", () => {
+  for (const text of ["흰색 티 구입", "사이즈는 티", "보통 티 잘 안나요", "183/76 티", "m사이즈를 주문"]) {
     const s = new TypingSession();
     assert.equal(typeInto(s, text) + s.press("break").commit, text);
   }
   const s = new TypingSession();
-  assert.equal(typeInto(s, "2xl"), "2");
-  assert.equal(s.press("toggle").text, "티");
-  assert.equal(s.press("break").commit, "티");
-  typeInto(s, "183/76 ");
-  assert.equal(s.press("break").handled, false);
-  assert.equal(typeInto(s, "티") + s.press("break").commit, "티");
+  assert.equal(typeInto(s, "티 "), "티 ");
+  assert.equal(s.press("escape").handled, false);
 });
 
-test("크기 표기와 선택 동작, 옷 이름과 티가 나는 표현을 구분", () => {
-  for (const text of ["사이즈: xl", "105(xl)", "183 / 76 xl", "xl 로 교환", "xl xxl중에",
-    "로고 티 사이즈", "얇은 티 입어도", "보통 xl 안 맞아요", "보통 티 잘 안나요", "입으면 티 뽝 남",
-    "사이즈는 xl 잘 맞아요", "음악: 티", "사이즈. 티"]) {
-    const s = new TypingSession();
-    assert.equal(typeInto(s, text) + s.press("break").commit, text);
-  }
-});
-
-test("두 번째 오른쪽 단어를 편집하거나 취소하면 보류한 판정도 갱신", () => {
+test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   const s = new TypingSession();
-  assert.equal(typeInto(s, "보통 xl 안 "), "보통 ");
-  assert.equal(s.press("backspace").text, "xl 안");
-  assert.equal(s.press("space").text, "xl 안 ");
-  typeInto(s, "나는");
-  assert.equal(s.prefix, "티 안 ");
-  assert.equal(s.press("escape").commit, "xl 안 ");
-  typeInto(s, "로고 티 잘 ");
-  s.reset();
-  assert.equal(typeInto(s, "티") + s.press("break").commit, "티");
-  typeInto(s, "사이즈는 xl");
-  assert.equal(s.press("toggle").text, "티");
-  assert.equal(typeInto(s, " 잘 맞아요") + s.press("break").commit, "티 잘 맞아요");
-});
-
-test("보류 중 공백 삭제, 수동 교정, 취소와 필드 전환", () => {
-  const s = new TypingSession();
-  assert.equal(typeInto(s, "xl "), "");
-  assert.equal(s.prefix, "티 ");
-  assert.equal(s.press("backspace").text, "티");
+  typeInto(s, "2티");
   assert.equal(s.press("toggle").text, "xl");
-  assert.equal(s.press("space").commit, "xl");
-  s.reset();
-  typeInto(s, "xl 사이즈");
-  assert.equal(s.prefix, "xl ");
-  assert.equal(s.press("escape").commit, "티 ");
-  typeInto(s, "사이즈 xl ");
-  s.reset();
-  assert.equal(typeInto(s, "티") + s.press("break").commit, "티");
+  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", language: undefined, forced: false });
+  typeInto(s, "학");
+  assert.equal(s.press("backspace").text, "하");
+  const cancelled = s.press("escape");
+  assert.equal(cancelled.handled, true);
+  assert.equal(cancelled.text + cancelled.commit, "");
+  typeInto(s, "Codex");
+  assert.deepEqual([s.press("boundary")].map(r => [r.commit, r.handled]), [["Codex", true]]);
+  for (const key of ["backspace", "toggle", "escape", "boundary", "break"]) assert.equal(s.press(key).handled, false);
 });
 
-test("공백 뒤 Esc는 보류한 조합을 취소하고 다음 Esc는 앱에 전달", () => {
-  for (const text of ["xl ", "xl 잘 "]) {
-    const s = new TypingSession();
-    assert.equal(typeInto(s, text), "");
-    const result = s.press("escape");
-    assert.equal(result.handled, true);
-    assert.equal(result.text + result.commit, "");
-    assert.equal(s.press("escape").handled, false);
-  }
-});
-
-test("옷 색상과 겹쳐 입는 문맥에서 티를 보존", () => {
-  for (const text of ["흰색 티 구입", "블랙 xl 구매했는데", "기본 블랙 티 사려고", "안에 티 입으면", "어떤 티 입어도", "사이즈는 xl 입으면"]) {
-    const s = new TypingSession();
-    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+test("같은 키열이면 더 흔한 단어를 선택", () => {
+  for (const word of ["work", "works", "did", "girls", "apps", "Friday", "Did", "go", "to", "sudo", "sudo를",
+    "핏", "넥", "붙는", "승우", "끝", "얘", "몸", "는", "하고", "cm", "ㅋㅋ", "ㅠㅠ"]) {
+    assert.equal(candidate(keysOf(word)).text, word);
   }
 });
 
@@ -107,15 +58,15 @@ test("한 음절, 채팅 자모, 영문 약어의 한국어 뒷말과 실제 영
   }
 });
 
-test("짧은 영문 앞뒤의 단서와 측정 항목에 맞는 단위", () => {
-  for (const [left, label, right] of [["대박", "bb", ""], ["발", "cg", "도"], ["기획", "pd", "님"],
+test("측정 항목에 맞는 단위", () => {
+  for (const [left, label, right] of [
     ["높이", "cm", "로"], ["무게", "kg", ""], ["사이즈", "xl", ""], ["저장용량", "gb", "까지"]]) {
     const head = Array.from(left, encode).join("");
     const raw = head + label + Array.from(right, encode).join("");
     assert.deepEqual(candidate(raw), { language: "mixed", text: left + label + right, englishStart: head.length, englishKeys: label.length });
     assert.equal(candidate(raw, "en").text, raw);
   }
-  assert.equal(candidate("dipstick").text, "dipstick");
+  assert.equal(candidate("lipstick").text, "lipstick");
 });
 
 test("두벌식 조합과 받침의 다음 음절 이동", () => {
@@ -131,13 +82,13 @@ test("두벌식 조합과 받침의 다음 음절 이동", () => {
 
 test("혼합 문장과 영문 우선 단어", () => {
   for (const keys of ["gkrh", "rmflrh", "qhdks", "answp", "dnghl", "skql"]) {
-    assert.equal(detect(keys, compose(keys)), "ko", keys);
+    assert.equal(candidate(keys).language, "ko", keys);
   }
   for (const keys of ["Claude", "Code", "Codex", "Grok", "Build", "GOAT", "go", "hello"]) {
-    assert.equal(detect(keys, compose(keys)), "en", keys);
+    assert.equal(candidate(keys).language, "en", keys);
   }
   assert.equal(compose("go"), "해");
-  assert.equal(detect("gksrmf", compose("gksrmf")), "ko");
+  assert.equal(candidate("gksrmf").text, "한글");
 });
 
 test("영문 뒤 조사와 복합 조사만 분리", () => {
@@ -180,7 +131,7 @@ test("영문 뒤 명사·접미사·조사를 가장 긴 한국어 구간으로 
     assert.equal(candidate(raw, "ko").text, compose(raw));
   }
   assert.equal(candidate("Enterzlfmf".slice(0, -3)).text, "Enter키");
-  for (const word of ["Enter", "USB", "landmark", "CapsLock", "Backspace", "FTIsland", "ShiftCtrl"]) {
+  for (const word of ["Enter", "USB", "landmark", "CapsLock", "Backspace", "ShiftCtrl"]) {
     assert.equal(candidate(word).text, word);
   }
   assert.equal(candidate("altm").text, "미스");

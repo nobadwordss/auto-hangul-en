@@ -27,12 +27,8 @@ function apply(action) {
   const start = anchor ?? editor.selectionStart;
   const end = anchor === null ? editor.selectionEnd : anchor + preview.length;
   const result = session.press(action);
-  // Insert tracked separators with the preedit so a native input notification
-  // does not reset the size context before the next word.
-  const separator = action === "space" ? " " : action;
-  const literal = !result.handled && /^[ 0-9,./~:(-]$/.test(separator) ? separator : "";
-  const insert = result.commit + literal + result.text;
-  if (!result.handled && !literal && !preview && !insert) {
+  const insert = result.commit + result.text;
+  if (!result.handled && !preview && !insert) {
     reset();
     return false;
   }
@@ -44,23 +40,22 @@ function apply(action) {
         editor.setRangeText(insert, start, end, "end");
       }
     }
-    anchor = start + result.commit.length + literal.length;
+    anchor = start + result.commit.length;
     preview = result.text;
   } finally {
     editing = false;
   }
   const names = { ko: "한글", en: "영문", mixed: "한영 혼용" };
-  mode.textContent = result.language ? names[result.language] + (result.forced ? " · 직접 선택" : " · 자동") :
-    preview ? "다음 단어 입력 대기" : "입력 대기";
-  toggle.disabled = !session.raw;
-  return result.handled || Boolean(literal);
+  mode.textContent = result.language ? names[result.language] + (result.forced ? " · 직접 선택" : " · 자동") : "입력 대기";
+  toggle.disabled = !preview;
+  return result.handled;
 }
 
 editor.addEventListener("keydown", event => {
   if (event.isComposing || event.keyCode === 229 || ["Shift", "CapsLock"].includes(event.key)) return;
   let action = "break";
   if (!(event.ctrlKey || event.metaKey || event.altKey)) {
-    if (/^[a-z0-9,./~:(-]$/i.test(event.key)) action = event.key;
+    if (/^[a-z]$/i.test(event.key)) action = event.key;
     else if (event.key === " ") action = event.shiftKey ? "boundary" : "space";
     else if (event.key === "Backspace") action = "backspace";
     else if (event.key === "Escape") action = "escape";
