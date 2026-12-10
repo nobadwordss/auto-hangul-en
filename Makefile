@@ -1,5 +1,5 @@
-# Both backends use the same candidate function as the browser demo.
-.PHONY: install install-light install-gjs
+# All backends use the same candidate function as the browser demo.
+.PHONY: install install-light install-gjs install-fcitx5
 install:
 	@if pkg-config --exists ibus-1.0 && printf '\043include <quickjs.h>\n' | $(CC) $(CPPFLAGS) -E -x c - >/dev/null 2>&1; then \
 		$(MAKE) install-light; \
@@ -21,3 +21,18 @@ install-gjs:
 	install -Dm644 dubeolsik.js "$(DESTDIR)/usr/share/auto-hangul-en/dubeolsik.js"
 	install -Dm755 linux/engine.js "$(DESTDIR)/usr/share/auto-hangul-en/engine.js"
 	install -Dm644 linux/auto-hangul-en.xml "$(DESTDIR)/usr/share/ibus/component/auto-hangul-en.xml"
+
+FCITX5_LIBDIR ?= $(shell pkg-config --variable=libdir Fcitx5Core)/fcitx5
+build/libautohangul.so: linux/fcitx5/engine.cpp linux/session.h linux/core.gresource.xml dubeolsik.js
+	pkg-config --exists --print-errors Fcitx5Core gio-2.0
+	mkdir -p build
+	glib-compile-resources --sourcedir=. --generate-source --target=build/core.c linux/core.gresource.xml
+	$(CC) -Os -fPIC $(CPPFLAGS) $(CFLAGS) $$(pkg-config --cflags gio-2.0) -c build/core.c -o build/core.o
+	$(CXX) -std=c++20 -Os -fPIC -shared $(CPPFLAGS) $(CXXFLAGS) $$(pkg-config --cflags Fcitx5Core gio-2.0) \
+		linux/fcitx5/engine.cpp build/core.o \
+		$(LDFLAGS) $$(pkg-config --libs Fcitx5Core gio-2.0) -lqjs -o $@
+
+install-fcitx5: build/libautohangul.so
+	install -Dsm755 $< "$(DESTDIR)$(FCITX5_LIBDIR)/libautohangul.so"
+	install -Dm644 linux/fcitx5/addon.conf "$(DESTDIR)/usr/share/fcitx5/addon/autohangul.conf"
+	install -Dm644 linux/fcitx5/inputmethod.conf "$(DESTDIR)/usr/share/fcitx5/inputmethod/auto-hangul-en.conf"

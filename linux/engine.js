@@ -2,7 +2,7 @@
 "use strict";
 
 imports.gi.versions.IBus = "1.0";
-const { GLib, GObject, IBus } = imports.gi;
+const { Gio, GLib, GObject, IBus } = imports.gi;
 imports.searchPath.unshift(GLib.path_get_dirname(imports.system.programPath));
 const { Dubeolsik } = imports.dubeolsik;
 
@@ -11,12 +11,53 @@ const shortcuts = mod.CONTROL_MASK | mod.MOD1_MASK | mod.MOD3_MASK | mod.MOD4_MA
     mod.MOD5_MASK | mod.SUPER_MASK | mod.META_MASK | mod.HYPER_MASK;
 const modifiers = new Set([IBus.KEY_Shift_L, IBus.KEY_Shift_R, IBus.KEY_Caps_Lock]);
 
+// The Hangul key switches between automatic and plain typing. Terminals start
+// plain: shell commands are short Latin words that often spell Hangul too.
+const plain = [false, true]; // [in a terminal]
+const blank = IBus.Text.new_from_string("");
+const mode = IBus.Property.new("InputMode", IBus.PropType.NORMAL, blank, "", blank, true, true,
+    IBus.PropState.UNCHECKED, IBus.PropList.new());
+const properties = IBus.PropList.new();
+properties.append(mode);
+
+// sudo, ssh and passwd read a password with line editing on and echo off.
+// Terminals do not tell input methods, and the engine cannot see which
+// terminal has the focus, so any terminal of this user in that state counts.
+function passwordPrompt() {
+    const user = new Gio.Credentials().get_unix_user();
+    const terminals = Gio.File.new_for_path("/dev/pts")
+        .enumerate_children("standard::name,unix::uid", Gio.FileQueryInfoFlags.NONE, null);
+    for (let info; (info = terminals.next_file(null));) {
+        const name = info.get_name();
+        if (!/^\d+$/.test(name) || info.get_attribute_uint32("unix::uid") !== user) continue;
+        const [, out] = GLib.spawn_sync(null, ["stty", "-g", "-F", `/dev/pts/${name}`], null,
+            GLib.SpawnFlags.SEARCH_PATH, null);
+        const flags = parseInt(new TextDecoder().decode(out).split(":")[3], 16); // c_lflag
+        if ((flags & 2) && !(flags & 8)) return true; // ICANON without ECHO
+    }
+    return false;
+}
+
 const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
     _init(properties) {
         super._init(properties);
         this.session = new Dubeolsik.TypingSession();
         this.visible = false;
         this.privateField = false;
+        this.terminal = false;
+    }
+
+    showMode() {
+        const on = plain[Number(this.terminal)];
+        mode.set_symbol(IBus.Text.new_from_string(on ? "A" : "한A"));
+        mode.set_label(IBus.Text.new_from_string(on ? "영문 입력 (한/영 키로 전환)" : "한영 자동 입력 (한/영 키로 전환)"));
+        this.update_property(mode);
+    }
+
+    toggleMode() {
+        this.press("break");
+        plain[Number(this.terminal)] = !plain[Number(this.terminal)];
+        this.showMode();
     }
 
     show(text) {
@@ -28,6 +69,15 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     vfunc_process_key_event(key, _code, state) {
         if (this.privateField || (state & mod.RELEASE_MASK) || modifiers.has(key)) return false;
+        if (key === IBus.KEY_Hangul && !(state & shortcuts)) {
+            this.toggleMode();
+            return true;
+        }
+        if (plain[Number(this.terminal)]) return false;
+        if (passwordPrompt()) {
+            this.vfunc_reset(); // never show or send the converted password
+            return false;
+        }
         let action = "break";
         if (!(state & shortcuts)) {
             if (key < 128 && /^[a-z]$/i.test(String.fromCharCode(key))) action = String.fromCharCode(key);
@@ -36,6 +86,10 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
             else if (key === IBus.KEY_BackSpace) action = "backspace";
             else if (key === IBus.KEY_Escape) action = "escape";
         }
+        return this.press(action);
+    }
+
+    press(action) {
         const result = this.session.press(action);
         if (result.commit) {
             if (this.visible) this.show("");
@@ -51,6 +105,20 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         this.privateField = purpose === IBus.InputPurpose.PASSWORD || purpose === IBus.InputPurpose.PIN ||
             Boolean(hints & (IBus.InputHints.PRIVATE | IBus.InputHints.HIDDEN_TEXT));
         if (this.privateField) this.vfunc_reset();
+        if (this.terminal !== (purpose === IBus.InputPurpose.TERMINAL)) {
+            this.vfunc_reset();
+            this.terminal = !this.terminal;
+            this.showMode();
+        }
+    }
+
+    vfunc_focus_in() {
+        this.register_properties(properties);
+        this.showMode();
+    }
+
+    vfunc_property_activate(name) {
+        if (name === "InputMode") this.toggleMode();
     }
 
     vfunc_focus_out() {

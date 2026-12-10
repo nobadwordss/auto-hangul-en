@@ -1,0 +1,136 @@
+#include <fcitx/addonfactory.h>
+#include <fcitx/addoninstance.h>
+#include <fcitx/addonmanager.h>
+#include <fcitx/inputcontext.h>
+#include <fcitx/inputcontextmanager.h>
+#include <fcitx/inputcontextproperty.h>
+#include <fcitx/inputmethodengine.h>
+#include <fcitx/inputpanel.h>
+#include <fcitx/instance.h>
+#include <stdexcept>
+#include <string>
+
+#include "../session.h"
+
+namespace {
+
+using namespace fcitx;
+
+class State : public InputContextProperty {
+public:
+    explicit State(InputContext &ic) : ic_(ic), session_(session_new()) {}
+    ~State() override { JS_FreeValue(js, session_); }
+
+    void press(KeyEvent &event) {
+        const KeyStates shortcuts{KeyState::Ctrl, KeyState::Alt, KeyState::Mod3, KeyState::Mod5, KeyState::Super,
+                                  KeyState::Super2, KeyState::Hyper2, KeyState::Meta};
+        const Key key = event.rawKey();
+        SessionResult result = session_press(session_, key.sym(), key.states().test(KeyState::Shift),
+                                             key.states().testAny(shortcuts));
+        if (*result.commit)
+            ic_.commitString(result.commit);
+        show(result.shown);
+        if (result.handled)
+            event.filterAndAccept();
+        session_result_clear(&result);
+    }
+
+    void reset() {
+        session_reset(session_);
+        show("");
+    }
+
+    // Terminals start with the plain keyboard: shell commands are short Latin
+    // words that often spell Hangul too. The Hangul key or Ctrl+Space comes back.
+    bool leaveTerminal() {
+        if (terminalSeen_ || !ic_.capabilityFlags().test(CapabilityFlag::Terminal))
+            return false;
+        terminalSeen_ = true;
+        return true;
+    }
+
+    void commit() {
+        if (!shown_.empty())
+            ic_.commitString(shown_);
+        reset();
+    }
+
+private:
+    void show(const std::string &text) {
+        if (text.empty() && shown_.empty())
+            return;
+        shown_ = text;
+        Text preedit;
+        if (!text.empty()) {
+            preedit.append(text, TextFormatFlag::Underline);
+            preedit.setCursor(text.size());
+        }
+        // Fcitx commits the client preedit when the focus leaves. Set it even
+        // for clients that cannot draw it and need the separate panel.
+        ic_.inputPanel().reset();
+        ic_.inputPanel().setClientPreedit(preedit);
+        if (!ic_.capabilityFlags().test(CapabilityFlag::Preedit))
+            ic_.inputPanel().setPreedit(preedit);
+        ic_.updatePreedit();
+        ic_.updateUserInterface(UserInterfaceComponent::InputPanel);
+    }
+
+    InputContext &ic_;
+    JSValue session_;
+    std::string shown_;
+    bool terminalSeen_ = false;
+};
+
+class Engine : public InputMethodEngine {
+public:
+    explicit Engine(Instance *instance) : instance_(instance), states_([](InputContext &ic) { return new State(ic); }) {
+        if (!core_load())
+            throw std::runtime_error("Auto Hangul: cannot load the typing core");
+        instance->inputContextManager().registerProperty("autoHangulState", &states_);
+    }
+    ~Engine() override {
+        states_.unregister(); // frees every session
+        core_unload();
+    }
+
+    void keyEvent(const InputMethodEntry &, KeyEvent &event) override {
+        InputContext *ic = event.inputContext();
+        if (event.isRelease() || session_ignores(event.rawKey().sym()) ||
+            ic->capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive))
+            return;
+        State *state = ic->propertyFor(&states_);
+        if (state->leaveTerminal()) {
+            instance_->deactivate(); // the focused input context: this one
+            return;
+        }
+        if (session_password_prompt()) {
+            state->reset(); // never show or send the converted password
+            return;
+        }
+        state->press(event);
+    }
+
+    void reset(const InputMethodEntry &, InputContextEvent &event) override {
+        event.inputContext()->propertyFor(&states_)->reset();
+    }
+
+    void deactivate(const InputMethodEntry &, InputContextEvent &event) override {
+        State *state = event.inputContext()->propertyFor(&states_);
+        if (event.type() == EventType::InputContextSwitchInputMethod)
+            state->commit();
+        else
+            state->reset();
+    }
+
+private:
+    Instance *instance_;
+    FactoryFor<State> states_;
+};
+
+class Factory : public AddonFactory {
+    AddonInstance *create(AddonManager *manager) override { return new Engine(manager->instance()); }
+};
+
+} // namespace
+
+FCITX_ADDON_FACTORY(Factory)

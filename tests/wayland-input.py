@@ -49,8 +49,36 @@ def field_probe(mode):
     loop.run()
 
 
+def terminal_probe():
+    """A VTE terminal: a command line, a Korean line, a hidden password line, a Korean line."""
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Vte", "3.91")
+    from gi.repository import Gtk, Vte
+    Gtk.init()
+    loop = GLib.MainLoop()
+    window = Gtk.Window()
+    terminal = Vte.Terminal()
+    window.set_child(terminal)
+    out = Path(os.environ["XDG_RUNTIME_DIR"]) / "terminal-probe"
+    script = 'for v in a b c d; do if [ $v = c ]; then IFS= read -rs $v; else IFS= read -r $v; fi; done;' \
+        f' printf "%s|%s|%s|%s" "$a" "$b" "$c" "$d" > "{out}"'
+    terminal.spawn_async(Vte.PtyFlags.DEFAULT, None, ["/bin/bash", "--norc", "--noprofile", "-c", script],
+                         None, GLib.SpawnFlags.DEFAULT, None, None, -1, None, None)
+
+    def exited(*_):
+        print(out.read_text(), flush=True)
+        loop.quit()
+    terminal.connect("child-exited", exited)
+    window.present()
+    terminal.grab_focus()
+    loop.run()
+
+
 if sys.argv[1:] in (["--password-probe"], ["--tab-probe"], ["--corpus-probe"]):
     field_probe(sys.argv[1])
+    sys.exit()
+if sys.argv[1:] == ["--terminal-probe"]:
+    terminal_probe()
     sys.exit()
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -122,8 +150,8 @@ def replay_corpus(proc):
 
 
 def check(app, hidden=False, korean=False):
-    args = [app, "--entry", "--title=IME Wayland test", "--text=Input"]
-    if app in ("password-probe", "tab-probe", "corpus-probe"):
+    args = [app.replace("other-password", "zenity"), "--entry", "--title=IME Wayland test", "--text=Input"]
+    if app in ("password-probe", "tab-probe", "corpus-probe", "terminal-probe"):
         args = [sys.executable, __file__, "--" + app]
     elif hidden:
         args.append("--hide-text")
@@ -149,7 +177,32 @@ def check(app, hidden=False, korean=False):
                 if "zwp_text_input_v3" not in trace.read_text(errors="replace"):
                     raise AssertionError("No Wayland text input protocol for corpus")
                 return True
-            if app == "tab-probe":
+            if app == "terminal-probe":
+                type_text("sudo dnf upgrade")  # terminals start with plain typing
+                tap(0xff0d)
+                tap(0xff31)  # Hangul
+                type_text("gksrmf")
+                tap(0xff0d)
+                time.sleep(.3)
+                type_text("dkssudgktpdy")  # a password: hidden line
+                tap(0xff0d)
+                time.sleep(.3)
+                type_text("gksrmf")
+                tap(0xff31)  # back to plain typing for the next terminal
+                expected = "sudo dnf upgrade|한글|dkssudgktpdy|한글"
+            elif app == "other-password":
+                # A terminal elsewhere waits for a password; this field cannot tell it apart.
+                import pty, termios
+                waiting, prompt = pty.openpty()
+                flags = termios.tcgetattr(prompt)
+                flags[3] &= ~termios.ECHO
+                termios.tcsetattr(prompt, termios.TCSANOW, flags)
+                type_text("dkssudgktpdy")
+                os.close(prompt)
+                os.close(waiting)
+                type_text(" gksrmf")
+                expected = "dkssudgktpdy 한글"
+            elif app == "tab-probe":
                 type_text("TVdptj xl ")
                 tap(0xff09)  # Tab: commit and move to the next field
                 type_text("tkdlwm Codexdptjsms")
@@ -197,6 +250,9 @@ def check(app, hidden=False, korean=False):
             print(f"{app} hidden={hidden}, text-input-v3: {list(dict.fromkeys(content_types))}", flush=True)
             if not content_types:
                 raise AssertionError("No native Wayland text-input-v3 content type observed")
+            shown = "".join(re.findall(r'\.preedit_string\("([^"]*)', protocol))
+            if app in ("terminal-probe", "other-password") and ("안" in shown or "녕" in shown):
+                raise AssertionError("The password was shown as Korean")
             if app == "password-probe" and not any(int(p) == 8 for _, p in content_types):
                 raise AssertionError("GTK password purpose was not advertised")
             if hidden and app != "password-probe":
@@ -225,6 +281,8 @@ try:
         check(app, korean=True)
     check("tab-probe")
     check("password-probe", hidden=True)
+    check("terminal-probe")
+    check("other-password")
     for app in ("yad", "zenity"):
         check(app, hidden=True)
     if os.environ.get("IME_WAYLAND_CASES"):

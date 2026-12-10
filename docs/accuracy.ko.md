@@ -40,7 +40,7 @@ python3 tests/build-words.py ko_50k.txt | node tests/build-words.js /usr/share/h
 
 ## Wayland
 
-`tests/wayland.sh`는 임시 디렉터리에 설치한 입력기를 별도의 GNOME Shell에서 실행한다. 경량판과 GJS판 모두 GTK 3·4 입력란의 혼용·한국어 입력, Tab, Esc, 비밀번호 필드, 원문 입력 소스, Meta 단축키 검사를 통과했다. 고정 문장 48개를 실제 입력란에 친 결과도 코어의 출력과 모두 같았다.
+`tests/wayland.sh`는 임시 디렉터리에 설치한 입력기를 별도의 GNOME Shell에서 실행한다. 경량판과 GJS판 모두 GTK 3·4 입력란의 혼용·한국어 입력, Tab, Esc, 비밀번호 필드, 원문 입력 소스, Meta 단축키 검사를 통과했다. VTE 터미널에서는 명령어가 영문 그대로 들어가고, 한/영 키로 전환한 뒤에도 숨김 입력(`read -s`) 줄에는 원래 키가 전달되며 조합창에 한글이 나타나지 않는다. 다른 터미널이 비밀번호를 기다리는 동안 일반 입력란도 변환하지 않는다. 터미널 검사는 수정 전 경량판에서 조합창에 비밀번호가 한글로 나타나 실패한다. 고정 문장 48개를 실제 입력란에 친 결과도 코어의 출력과 모두 같았다.
 
 ```bash
 node tests/wayland-samples.js > cases.jsonl

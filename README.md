@@ -4,7 +4,7 @@
 
 ## Fedora 데스크톱 입력기
 
-GNOME의 IBus 입력 소스로 쓰는 두벌식·영문 자동 입력기입니다. QuickJS-ng 경량판과 GJS판은 브라우저 데모와 같은 한영 판정 코드를 실행합니다. IBus로 텍스트를 입력하는 앱에서 사용할 수 있습니다.
+두벌식·영문 자동 입력기입니다. GNOME에서는 IBus, KDE Plasma에서는 [Fcitx 5](#kde-plasma-fcitx-5)로 사용합니다. 모든 판은 브라우저 데모와 같은 한영 판정 코드를 실행합니다.
 
 | 조합 중 누르는 키 | 동작 |
 | --- | --- |
@@ -14,6 +14,13 @@ GNOME의 IBus 입력 소스로 쓰는 두벌식·영문 자동 입력기입니�
 | Esc | 현재 조합 취소. 조합 중이 아니면 앱에 전달 |
 | Space, 문장 부호 | 현재 단어 확정 후 해당 키 입력 |
 | Shift+Space | 공백 없이 현재 구간 확정. `Codex` → Shift+Space → `dptj` → Space를 누르면 ‘Codex에서 ’ 입력 |
+| 한/영 | 자동 변환과 영문 입력 전환. GNOME 상단 표시줄에 **한A** 또는 **A**로 표시 |
+
+**터미널은 영문으로 시작합니다.** 셸 명령은 짧은 영문이라 `dnf`가 ‘울’로 읽히는 식으로 한글과 겹치기 쉽습니다. Ptyxis·GNOME 터미널처럼 자신을 터미널로 알리는 앱에서는 키를 그대로 보내고, 한/영 키를 누르면 자동 변환을 씁니다. 이 선택은 다시 바꿀 때까지 터미널 전체에 유지됩니다. T3 Code 같은 Electron 앱의 내장 터미널은 터미널로 알리지 않아 자동 변환으로 시작합니다.
+
+한/영 키가 없는 US 키보드에서는 오른쪽 Alt를 한/영 키로 바꿀 수 있습니다. `gsettings set org.gnome.desktop.input-sources xkb-options "['korean:ralt_hangul']"`를 실행하세요. 이미 다른 옵션을 쓰고 있다면 목록에 추가합니다. 상단 표시줄의 입력 소스 메뉴에서도 전환할 수 있습니다.
+
+**비밀번호 프롬프트에서는 변환하지 않습니다.** sudo·ssh·passwd가 비밀번호를 받는 동안 터미널은 줄 단위 입력을 유지한 채 화면 표시를 끕니다. 내 계정의 터미널 중 하나가 이 상태면 조합 중인 글자를 화면에 보이지 않고 키를 그대로 보냅니다. 입력기는 어느 터미널에 포커스가 있는지 알 수 없으므로, 그동안에는 다른 앱에서도 변환이 멈춥니다. **ssh로 접속한 원격 서버의 프롬프트는 감지하지 못합니다.** 원격에서 sudo를 쓰기 전에는 한/영 키로 영문 입력을 선택하세요.
 
 **입력한 키를 그대로 보내려면** GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 원문 입력**도 추가하세요. 입력하기 전에 Super+Space 또는 상단 입력 소스 메뉴로 **원**을 선택하고, 자동 변환을 다시 쓰려면 **한A**로 돌아옵니다. 비밀번호·PIN으로 표시된 입력란은 자동 소스에서도 변환을 건너뜁니다. YAD·Zenity처럼 숨김 입력란을 일반 필드로 알리는 앱에서는 원문 소스를 직접 선택해야 합니다.
 
@@ -29,7 +36,24 @@ GNOME의 IBus 입력 소스로 쓰는 두벌식·영문 자동 입력기입니�
 
 **검증**은 프로젝트 루트에서 `bash tests/desktop.sh`로 실행합니다. 임시 디렉터리에 설치 파일을 만들고, 전용 D-Bus·IBus·Xvfb 세션에서 YAD(GTK 3)와 Zenity(GTK 4)의 실제 입력란을 검사합니다. 실행에는 선택한 엔진과 make, ibus, Xvfb와 xvfb-run, xdotool, yad, zenity, dbus-run-session이 필요합니다.
 
-**설치** 시 Fedora의 `gcc`, `pkgconf-pkg-config`, `glib2-devel`, `ibus-devel`, `quickjs-ng-devel`을 준비하고 `sudo make install-light`를 실행하면 경량판이 설치됩니다. 실행 시에는 IBus와 `quickjs-ng-libs`가 필요합니다. 기존 GJS판을 선택하려면 `sudo make install-gjs`를 사용합니다. `make install`은 개발 헤더 유무에 따라 판을 선택합니다. 설치 후 다시 로그인합니다. GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 자동 입력기**를 추가하고 선택합니다. 운영체제와 앱이 입력 방법을 지원하는 범위에 따라 동작합니다.
+**GNOME 설치** 시 Fedora의 `gcc`, `pkgconf-pkg-config`, `glib2-devel`, `ibus-devel`, `quickjs-ng-devel`을 준비하고 `sudo make install-light`를 실행하면 경량판이 설치됩니다. 실행 시에는 IBus와 `quickjs-ng-libs`가 필요합니다. 기존 GJS판을 선택하려면 `sudo make install-gjs`를 사용합니다. `make install`은 개발 헤더 유무에 따라 판을 선택합니다. 설치 후 다시 로그인합니다. GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 자동 입력기**를 추가하고 선택합니다. 운영체제와 앱이 입력 방법을 지원하는 범위에 따라 동작합니다.
+
+### KDE Plasma (Fcitx 5)
+
+```sh
+sudo dnf install fcitx5 fcitx5-configtool fcitx5-qt fcitx5-gtk \
+    gcc-c++ make pkgconf-pkg-config glib2-devel fcitx5-devel quickjs-ng-devel
+make build/libautohangul.so
+sudo make install-fcitx5
+```
+
+1. 시스템 설정의 가상 키보드 항목에서 **Fcitx 5**를 선택하고 다시 로그인합니다.
+2. Fcitx 설정에서 **한영 자동 입력기**를 추가합니다. 목록에 없으면 ‘현재 언어만 표시’를 끕니다.
+3. Ctrl+Space 또는 한/영 키로 자동 입력기와 일반 키보드를 오갑니다. 입력한 키를 그대로 보내려면 일반 키보드를 선택합니다.
+
+GTK 터미널은 처음 입력할 때 일반 키보드로 바뀝니다. Konsole은 터미널로 알리지 않아 자동 입력기로 시작합니다. 비밀번호 프롬프트에서 변환하지 않는 동작은 두 터미널 모두 같습니다. 단, GTK 앱에 `GTK_IM_MODULE=fcitx`를 설정하면 GTK 터미널도 터미널로 인식되지 않습니다.
+
+조합 중에 쓰는 키는 위 표와 같습니다. `bash tests/kde.sh`는 격리된 KWin 세션에서 KWin이 실행한 Fcitx로 Qt 6, GTK 3, GTK 4 입력란과 Konsole, GTK 터미널을 검사합니다. 설치하지 않은 빌드는 `make install-fcitx5 DESTDIR=<폴더>` 후 `bash tests/kde.sh <폴더>`로 검사합니다. 실행에는 kwin, konsole, libei, python3-pyqt6, python3-gobject, vte291-gtk4, yad, zenity도 필요합니다.
 
 [일본어·중국어 입력 방식 비교와 설계 근거](docs/ime-design.ko.md)
 

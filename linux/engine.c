@@ -1,24 +1,29 @@
 #include <ibus.h>
-#include <quickjs.h>
+#include "session.h"
 
 typedef struct {
     IBusEngine parent;
     JSValue session;
     gboolean visible;
     gboolean private_field;
+    gboolean terminal;
 } AutoEngine;
 typedef IBusEngineClass AutoEngineClass;
 
 G_DEFINE_TYPE(AutoEngine, auto_engine, IBUS_TYPE_ENGINE)
 
-static JSContext *js;
-static JSValue session_class;
-static JSAtom press_method, reset_method;
+// The Hangul key switches between automatic and plain typing. Terminals start
+// plain: shell commands are short Latin words that often spell Hangul too.
+static gboolean plain[2] = { FALSE, TRUE }; // [in a terminal]
+static IBusProperty *mode;
+static IBusPropList *properties;
 
-static void discard_exception(void) {
-    JSValue error = JS_GetException(js);
-    JS_FreeValue(js, error);
-    g_warning("Auto Hangul: candidate evaluation failed");
+// GNOME shows the symbol of the InputMode property in the top bar.
+static void show_mode(AutoEngine *self) {
+    gboolean on = plain[self->terminal];
+    ibus_property_set_symbol(mode, ibus_text_new_from_static_string(on ? "A" : "한A"));
+    ibus_property_set_label(mode, ibus_text_new_from_static_string(on ? "영문 입력 (한/영 키로 전환)" : "한영 자동 입력 (한/영 키로 전환)"));
+    ibus_engine_update_property(IBUS_ENGINE(self), mode);
 }
 
 static void preedit(AutoEngine *self, const char *text) {
@@ -31,11 +36,29 @@ static void preedit(AutoEngine *self, const char *text) {
 }
 
 static void clear_session(AutoEngine *self, gboolean hide) {
-    JSValue value = JS_Invoke(js, self->session, reset_method, 0, NULL);
-    if (JS_IsException(value)) discard_exception();
-    JS_FreeValue(js, value);
+    session_reset(self->session);
     if (hide && self->visible) preedit(self, "");
     self->visible = FALSE;
+}
+
+static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shortcut) {
+    IBusEngine *engine = IBUS_ENGINE(self);
+    SessionResult result = session_press(self->session, key, shift, shortcut);
+    if (*result.commit) {
+        if (self->visible) preedit(self, "");
+        self->visible = FALSE;
+        ibus_engine_commit_text(engine, ibus_text_new_from_string(result.commit));
+    }
+    if (*result.shown || self->visible) preedit(self, result.shown);
+    self->visible = *result.shown != 0;
+    session_result_clear(&result);
+    return result.handled;
+}
+
+static void toggle_mode(AutoEngine *self) {
+    press(self, 0, FALSE, TRUE); // finishes the word
+    plain[self->terminal] = !plain[self->terminal];
+    show_mode(self);
 }
 
 static gboolean process_key(IBusEngine *engine, guint key, guint code, guint state) {
@@ -43,48 +66,30 @@ static gboolean process_key(IBusEngine *engine, guint key, guint code, guint sta
     AutoEngine *self = (AutoEngine *)engine;
     const guint shortcuts = IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_MOD3_MASK |
         IBUS_MOD4_MASK | IBUS_MOD5_MASK | IBUS_SUPER_MASK | IBUS_META_MASK | IBUS_HYPER_MASK;
-    if (self->private_field || (state & IBUS_RELEASE_MASK) ||
-        key == IBUS_KEY_Shift_L || key == IBUS_KEY_Shift_R || key == IBUS_KEY_Caps_Lock)
+    if (self->private_field || (state & IBUS_RELEASE_MASK) || session_ignores(key))
         return FALSE;
-
-    const char *action = "break";
-    char letter[] = { (char)key, 0 };
-    if (!(state & shortcuts)) {
-        if ((key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')) action = letter;
-        else if (key == IBUS_KEY_space) action = state & IBUS_SHIFT_MASK ? "boundary" : "space";
-        else if (key == IBUS_KEY_F2) action = "toggle";
-        else if (key == IBUS_KEY_BackSpace) action = "backspace";
-        else if (key == IBUS_KEY_Escape) action = "escape";
+    if (key == IBUS_KEY_Hangul && !(state & shortcuts)) {
+        toggle_mode(self);
+        return TRUE;
     }
-
-    JSValue arg = JS_NewString(js, action);
-    JSValue result = JS_Invoke(js, self->session, press_method, 1, &arg);
-    JS_FreeValue(js, arg);
-    if (JS_IsException(result)) {
-        discard_exception();
-        clear_session(self, TRUE);
+    if (plain[self->terminal])
+        return FALSE;
+    if (session_password_prompt()) {
+        clear_session(self, TRUE); // never show or send the converted password
         return FALSE;
     }
-    JSValue commit = JS_GetPropertyStr(js, result, "commit");
-    JSValue display = JS_GetPropertyStr(js, result, "text");
-    JSValue handled = JS_GetPropertyStr(js, result, "handled");
-    const char *text = JS_ToCString(js, commit);
-    const char *shown = JS_ToCString(js, display);
-    if (text && *text) {
-        if (self->visible) preedit(self, "");
-        self->visible = FALSE;
-        ibus_engine_commit_text(engine, ibus_text_new_from_string(text));
-    }
-    if (shown && (*shown || self->visible)) preedit(self, shown);
-    self->visible = shown && *shown;
-    gboolean consumed = JS_ToBool(js, handled) > 0;
-    if (text) JS_FreeCString(js, text);
-    if (shown) JS_FreeCString(js, shown);
-    JS_FreeValue(js, handled);
-    JS_FreeValue(js, display);
-    JS_FreeValue(js, commit);
-    JS_FreeValue(js, result);
-    return consumed;
+    return press(self, key, (state & IBUS_SHIFT_MASK) != 0, (state & shortcuts) != 0);
+}
+
+static void property_activate(IBusEngine *engine, const gchar *name, guint state) {
+    (void)state;
+    if (!g_strcmp0(name, "InputMode"))
+        toggle_mode((AutoEngine *)engine);
+}
+
+static void focus_in(IBusEngine *engine) {
+    ibus_engine_register_properties(engine, properties);
+    show_mode((AutoEngine *)engine);
 }
 
 static void content_type(IBusEngine *engine, guint purpose, guint hints) {
@@ -93,6 +98,11 @@ static void content_type(IBusEngine *engine, guint purpose, guint hints) {
         (hints & (IBUS_INPUT_HINT_PRIVATE | IBUS_INPUT_HINT_HIDDEN_TEXT));
     if (self->private_field)
         clear_session(self, TRUE);
+    if (self->terminal != (purpose == IBUS_INPUT_PURPOSE_TERMINAL)) {
+        clear_session(self, TRUE);
+        self->terminal = !self->terminal;
+        show_mode(self);
+    }
 }
 
 static void reset(IBusEngine *engine) { clear_session((AutoEngine *)engine, TRUE); }
@@ -105,41 +115,18 @@ static void finalize(GObject *object) {
 }
 
 static void auto_engine_init(AutoEngine *self) {
-    self->session = JS_CallConstructor(js, session_class, 0, NULL);
+    self->session = session_new();
 }
 
 static void auto_engine_class_init(AutoEngineClass *klass) {
     klass->process_key_event = process_key;
     klass->set_content_type = content_type;
+    klass->focus_in = focus_in;
     klass->focus_out = focus_out;
+    klass->property_activate = property_activate;
     klass->reset = reset;
     klass->disable = reset;
     G_OBJECT_CLASS(klass)->finalize = finalize;
-}
-
-static gboolean load_core(void) {
-    GBytes *bytes = g_resources_lookup_data("/ime/dubeolsik.js", 0, NULL);
-    if (!bytes)
-        return FALSE;
-    gsize length;
-    const char *data = g_bytes_get_data(bytes, &length);
-    char *source = g_strndup(data, length);
-    JSValue result = JS_Eval(js, source, length, "dubeolsik.js", JS_EVAL_TYPE_GLOBAL);
-    g_free(source);
-    g_bytes_unref(bytes);
-    if (JS_IsException(result)) {
-        discard_exception();
-        return FALSE;
-    }
-    JS_FreeValue(js, result);
-    JSValue global = JS_GetGlobalObject(js);
-    JSValue api = JS_GetPropertyStr(js, global, "Dubeolsik");
-    session_class = JS_GetPropertyStr(js, api, "TypingSession");
-    press_method = JS_NewAtom(js, "press");
-    reset_method = JS_NewAtom(js, "reset");
-    JS_FreeValue(js, api);
-    JS_FreeValue(js, global);
-    return JS_IsConstructor(js, session_class);
 }
 
 static void disconnected(IBusBus *bus, gpointer data) {
@@ -151,11 +138,12 @@ static void disconnected(IBusBus *bus, gpointer data) {
 int main(void) {
     ibus_init();
     IBusBus *bus = ibus_bus_new();
-    if (!ibus_bus_is_connected(bus))
+    if (!ibus_bus_is_connected(bus) || !core_load())
         return 1;
-    JSRuntime *runtime = JS_NewRuntime();
-    if (!runtime || !(js = JS_NewContext(runtime)) || !load_core())
-        return 1;
+    mode = g_object_ref_sink(ibus_property_new("InputMode", PROP_TYPE_NORMAL, NULL, NULL, NULL, TRUE, TRUE,
+                                               PROP_STATE_UNCHECKED, NULL));
+    properties = g_object_ref_sink(ibus_prop_list_new());
+    ibus_prop_list_append(properties, mode);
     IBusFactory *factory = ibus_factory_new(ibus_bus_get_connection(bus));
     ibus_factory_add_engine(factory, "auto-hangul-en", auto_engine_get_type());
     ibus_factory_add_engine(factory, "auto-hangul-en-raw", IBUS_TYPE_ENGINE);
@@ -168,10 +156,8 @@ int main(void) {
     ibus_object_destroy(IBUS_OBJECT(factory));
     g_object_unref(factory);
     g_object_unref(bus);
-    JS_FreeValue(js, session_class);
-    JS_FreeAtom(js, press_method);
-    JS_FreeAtom(js, reset_method);
-    JS_FreeContext(js);
-    JS_FreeRuntime(runtime);
+    g_object_unref(properties);
+    g_object_unref(mode);
+    core_unload();
     return 0;
 }
