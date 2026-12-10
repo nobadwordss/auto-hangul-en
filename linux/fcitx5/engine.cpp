@@ -29,7 +29,7 @@ public:
                                              key.states().testAny(shortcuts));
         if (*result.commit)
             ic_.commitString(result.commit);
-        show(result.shown);
+        show(result.shown, result.alternative);
         if (result.handled)
             event.filterAndAccept();
         session_result_clear(&result);
@@ -56,10 +56,12 @@ public:
     }
 
 private:
-    void show(const std::string &text) {
-        if (text.empty() && shown_.empty())
+    // alternative: what F2 would turn the word into, shown below it.
+    void show(const std::string &text, const std::string &alternative = "") {
+        if (text.empty() && shown_.empty() && offered_.empty())
             return;
         shown_ = text;
+        offered_ = alternative;
         Text preedit;
         if (!text.empty()) {
             preedit.append(text, TextFormatFlag::Underline);
@@ -71,6 +73,8 @@ private:
         ic_.inputPanel().setClientPreedit(preedit);
         if (!ic_.capabilityFlags().test(CapabilityFlag::Preedit))
             ic_.inputPanel().setPreedit(preedit);
+        if (!alternative.empty())
+            ic_.inputPanel().setAuxUp(Text("F2 " + alternative));
         ic_.updatePreedit();
         ic_.updateUserInterface(UserInterfaceComponent::InputPanel);
     }
@@ -78,6 +82,7 @@ private:
     InputContext &ic_;
     JSValue session_;
     std::string shown_;
+    std::string offered_;
     bool terminalSeen_ = false;
 };
 

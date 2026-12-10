@@ -41,6 +41,7 @@ static JSAtom press_method, reset_method;
 typedef struct {
     char *commit;     // text to send to the application
     char *shown;      // text still being composed
+    char *alternative; // what F2 would turn the word into
     gboolean handled; // FALSE: the application gets the key as well
 } SessionResult;
 
@@ -121,12 +122,12 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
         JS_FreeValue(js, JS_GetException(js));
         g_warning("Auto Hangul: candidate evaluation failed");
         session_reset(session);
-        SessionResult failed = { g_strdup(""), g_strdup(""), FALSE };
+        SessionResult failed = { g_strdup(""), g_strdup(""), g_strdup(""), FALSE };
         return failed;
     }
     JSValue handled = JS_GetPropertyStr(js, result, "handled");
     SessionResult out = { session_take_string(result, "commit"), session_take_string(result, "text"),
-                          JS_ToBool(js, handled) > 0 };
+                          session_take_string(result, "alternative"), JS_ToBool(js, handled) > 0 };
     JS_FreeValue(js, handled);
     JS_FreeValue(js, result);
     return out;
@@ -135,4 +136,5 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
 static inline void session_result_clear(SessionResult *result) {
     g_free(result->commit);
     g_free(result->shown);
+    g_free(result->alternative);
 }

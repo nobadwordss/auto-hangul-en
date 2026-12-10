@@ -5,6 +5,7 @@ typedef struct {
     IBusEngine parent;
     JSValue session;
     gboolean visible;
+    gboolean offered;
     gboolean private_field;
     gboolean terminal;
 } AutoEngine;
@@ -35,10 +36,21 @@ static void preedit(AutoEngine *self, const char *text) {
                                               IBUS_ENGINE_PREEDIT_COMMIT);
 }
 
+// Below the word, what F2 would turn it into (치명 under claud and back).
+static void offer(AutoEngine *self, const char *text) {
+    if (!*text && !self->offered)
+        return;
+    char *label = g_strconcat("F2 ", text, NULL);
+    ibus_engine_update_auxiliary_text(IBUS_ENGINE(self), ibus_text_new_from_string(*text ? label : ""), *text != 0);
+    g_free(label);
+    self->offered = *text != 0;
+}
+
 static void clear_session(AutoEngine *self, gboolean hide) {
     session_reset(self->session);
     if (hide && self->visible) preedit(self, "");
     self->visible = FALSE;
+    offer(self, "");
 }
 
 static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shortcut) {
@@ -51,6 +63,7 @@ static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shor
     }
     if (*result.shown || self->visible) preedit(self, result.shown);
     self->visible = *result.shown != 0;
+    offer(self, result.alternative);
     session_result_clear(&result);
     return result.handled;
 }

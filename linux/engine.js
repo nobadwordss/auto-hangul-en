@@ -43,6 +43,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         super._init(properties);
         this.session = new Dubeolsik.TypingSession();
         this.visible = false;
+        this.offered = false;
         this.privateField = false;
         this.terminal = false;
     }
@@ -98,7 +99,15 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         }
         if (this.visible || result.text) this.show(result.text);
         this.visible = Boolean(result.text);
+        this.offer(result.alternative);
         return result.handled;
+    }
+
+    // Below the word, what F2 would turn it into (치명 under claud and back).
+    offer(text) {
+        if (!text && !this.offered) return;
+        this.update_auxiliary_text(IBus.Text.new_from_string(text ? "F2 " + text : ""), Boolean(text));
+        this.offered = Boolean(text);
     }
 
     vfunc_set_content_type(purpose, hints) {
@@ -125,12 +134,14 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         // IBus delivers the visible preedit to the old client in COMMIT mode.
         this.session.reset();
         this.visible = false;
+        this.offer("");
     }
 
     vfunc_reset() {
         this.session.reset();
         if (this.visible) this.show("");
         this.visible = false;
+        this.offer("");
     }
 
     vfunc_disable() { this.vfunc_reset(); }

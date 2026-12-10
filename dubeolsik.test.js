@@ -29,8 +29,10 @@ test("공백과 문장 부호는 바로 확정하고 앞뒤 단어는 판정에 
 test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   const s = new TypingSession();
   typeInto(s, "2티");
-  assert.equal(s.press("toggle").text, "xl");
-  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", language: undefined, forced: false });
+  const toggled = s.press("toggle");
+  assert.equal(toggled.text, "xl");
+  assert.equal(toggled.alternative, "티");
+  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", alternative: "", language: undefined, forced: false });
   typeInto(s, "학");
   assert.equal(s.press("backspace").text, "하");
   const cancelled = s.press("escape");
@@ -41,6 +43,21 @@ test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   for (const key of ["backspace", "toggle", "escape", "boundary", "break"]) assert.equal(s.press(key).handled, false);
 });
 
+test("한 자음 키를 두 번 치면 채팅 자모, F2로 영문", () => {
+  for (const raw of ["dd", "ss", "rr", "tt", "qq", "gg"]) {
+    assert.equal(candidate(raw).text, compose(raw));
+    assert.equal(candidate(raw, "en").text, raw);
+  }
+  for (const raw of ["dz", "add", "odd", "mm"]) assert.equal(candidate(raw).text, raw);
+});
+
+test("입력 중인 단어 아래에 F2로 바뀔 다른 쪽 글자", () => {
+  const steps = word => { const s = new TypingSession(); return Array.from(word, key => s.press(key)); };
+  assert.deepEqual(steps("claud").map(r => [r.text, r.alternative]),
+    [["c", "ㅊ"], ["치", "cl"], ["침", "cla"], ["치며", "clau"], ["치명", "claud"]]);
+  assert.deepEqual(steps("gksrmf").at(-1), { commit: "", handled: true, text: "한글", alternative: "gksrmf", language: "ko", forced: false });
+});
+
 test("같은 키열이면 더 흔한 단어를 선택", () => {
   for (const word of ["work", "works", "did", "girls", "apps", "Friday", "Did", "go", "to", "sudo", "sudo를",
     "핏", "넥", "붙는", "승우", "끝", "얘", "몸", "는", "하고", "cm", "ㅋㅋ", "ㅠㅠ"]) {
@@ -49,7 +66,7 @@ test("같은 키열이면 더 흔한 단어를 선택", () => {
 });
 
 test("한 음절, 채팅 자모, 영문 약어의 한국어 뒷말과 실제 영단어 구분", () => {
-  for (const word of ["끝", "천", "된", "는", "웃겨ㅋㅋ", "영화ㅎㅎ", "ㅠㅠ", "dd", "mm", "fizz",
+  for (const word of ["끝", "천", "된", "는", "웃겨ㅋㅋ", "영화ㅎㅎ", "ㅠㅠ", "ㅇㅇ", "ㄴㄴ", "mm", "fizz",
     "Rock", "얘가", "tv에서", "issue를", "YH무역", "B급영화", "M버스", "FA컵", "G에"]) {
     const raw = Array.from(word, encode).join("");
     assert.equal(candidate(raw).text, word);

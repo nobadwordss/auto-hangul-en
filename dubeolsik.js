@@ -596,6 +596,9 @@ var Dubeolsik = (() => {
 
   function candidate(raw, override = null) {
     const lower = raw.toLowerCase();
+    // One consonant key pressed twice is chat jamo (ㅇㅇ, ㄴㄴ, ㄱㄱ), however
+    // common the letters are as an English abbreviation.
+    if (!override && /^([qwertasdfgzxcv])\1$/.test(raw)) return { language: "ko", text: compose(raw), englishKeys: 0 };
     // A capital after the first letter is a shifted jamo: dO is 얘, not "do".
     if (override === "en" || (!override && ((englishWords.has(lower) && /^.[a-z]*$/.test(raw)) || /^[A-Z]+$/.test(raw) ||
         (ambiguousEnglish.has(lower) && (raw === lower ||
@@ -752,7 +755,11 @@ var Dubeolsik = (() => {
         this.reset();
       }
       const current = this.raw ? candidate(this.raw, this.override) : null;
-      return { commit, handled, text: current?.text || "",
+      // What F2 would turn the word into, shown below it like a conversion
+      // candidate so the other script stays visible (claud under 치명).
+      const other = current ? candidate(this.raw, nextOverride(this.raw, this.override)).text : "";
+      const alternative = other !== current?.text ? other : "";
+      return { commit, handled, text: current?.text || "", alternative,
         language: current?.language, forced: Boolean(this.override) };
     }
   }

@@ -46,7 +46,8 @@ function apply(action) {
     editing = false;
   }
   const names = { ko: "한글", en: "영문", mixed: "한영 혼용" };
-  mode.textContent = result.language ? names[result.language] + (result.forced ? " · 직접 선택" : " · 자동") : "입력 대기";
+  mode.textContent = result.language ? names[result.language] + (result.forced ? " · 직접 선택" : " · 자동") +
+    (result.alternative ? " · F2 " + result.alternative : "") : "입력 대기";
   toggle.disabled = !preview;
   return result.handled;
 }
