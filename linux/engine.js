@@ -6,6 +6,21 @@ const { Gio, GLib, GObject, IBus } = imports.gi;
 imports.searchPath.unshift(GLib.path_get_dirname(imports.system.programPath));
 const { Dubeolsik } = imports.dubeolsik;
 
+// Words the writer corrected, kept between sessions, readable only by them.
+const learnedPath = GLib.build_filenamev([GLib.get_user_data_dir(), "auto-hangul-en", "learned.txt"]);
+try {
+    Dubeolsik.loadLearned(new TextDecoder().decode(GLib.file_get_contents(learnedPath)[1]));
+} catch (_) {} // nothing learned yet
+
+function saveLearned() {
+    try {
+        GLib.mkdir_with_parents(GLib.path_get_dirname(learnedPath), 0o700);
+        GLib.file_set_contents_full(learnedPath, Dubeolsik.learnedText(), GLib.FileSetContentsFlags.CONSISTENT, 0o600);
+    } catch (error) {
+        logError(error, "Auto Hangul: cannot save learned words");
+    }
+}
+
 const mod = IBus.ModifierType;
 const shortcuts = mod.CONTROL_MASK | mod.MOD1_MASK | mod.MOD3_MASK | mod.MOD4_MASK |
     mod.MOD5_MASK | mod.SUPER_MASK | mod.META_MASK | mod.HYPER_MASK;
@@ -91,6 +106,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     press(action) {
         const result = this.session.press(action);
+        if (result.learned) saveLearned();
         if (result.commit) {
             if (this.visible) this.show("");
             this.visible = false;

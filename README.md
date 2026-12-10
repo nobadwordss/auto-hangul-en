@@ -8,7 +8,7 @@
 
 | 조합 중 누르는 키 | 동작 |
 | --- | --- |
-| F2 | 현재 단어의 한글·영문 후보 교체. 한영 혼용 후보에서는 전체 영문 → 전체 한글 → 자동 후보 순환 |
+| F2 | 현재 단어의 한글·영문 후보 교체. 한영 혼용 후보에서는 전체 영문 → 전체 한글 → 자동 후보 순환. 고른 결과는 기억 |
 | Tab | 현재 단어 확정 후 앱의 Tab 동작 실행 |
 | Backspace | 마지막 물리 키 입력 한 개 삭제 |
 | Esc | 현재 조합 취소. 조합 중이 아니면 앱에 전달 |
@@ -32,11 +32,21 @@
 
 판정은 조합 중인 한 어절만 봅니다. 같은 키가 한글로도 영어로도 읽히면 일반 빈도 사전에서 더 흔한 쪽을 표시합니다. 그래서 `work`는 영어로, `vlt`는 ‘핏’으로 나옵니다. `xl`은 ‘티’가 기본이므로 크기를 쓸 때는 F2를 누릅니다. ‘m사이즈’처럼 붙여 쓰면 자동으로 구분합니다.
 
+**고친 단어는 기억합니다.** ‘울’에서 F2를 눌러 `dnf`로 확정하면, 그다음부터 `dnf`는 영어로 나옵니다. `deb` 다음에 Shift+Space를 누르고 ‘패키지’를 입력하면, 그다음부터 `debvozlwl`은 ‘deb패키지’가 됩니다. 기억한 단어를 F2로 다시 한글로 확정하면 잊습니다. 기억하는 것은 직접 고친 영문 키열뿐이며 `~/.local/share/auto-hangul-en/learned.txt`에 본인만 읽을 수 있게 저장합니다. 이 파일에서 줄을 지우면 그 단어를 잊고, 다음 로그인부터 반영됩니다. 비밀번호 입력란과 비밀번호 프롬프트에서는 아무것도 기억하지 않습니다. 브라우저 데모는 같은 내용을 브라우저 저장소에 둡니다.
+
 [정확도, 단어표를 만드는 방법, Wayland 검증](docs/accuracy.ko.md)
 
 **검증**은 프로젝트 루트에서 `bash tests/desktop.sh`로 실행합니다. 임시 디렉터리에 설치 파일을 만들고, 전용 D-Bus·IBus·Xvfb 세션에서 YAD(GTK 3)와 Zenity(GTK 4)의 실제 입력란을 검사합니다. 실행에는 선택한 엔진과 make, ibus, Xvfb와 xvfb-run, xdotool, yad, zenity, dbus-run-session이 필요합니다.
 
-**GNOME 설치** 시 Fedora의 `gcc`, `pkgconf-pkg-config`, `glib2-devel`, `ibus-devel`, `quickjs-ng-devel`을 준비하고 `sudo make install-light`를 실행하면 경량판이 설치됩니다. 실행 시에는 IBus와 `quickjs-ng-libs`가 필요합니다. 기존 GJS판을 선택하려면 `sudo make install-gjs`를 사용합니다. `make install`은 개발 헤더 유무에 따라 판을 선택합니다. 설치 후 다시 로그인합니다. GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 자동 입력기**를 추가하고 선택합니다. 운영체제와 앱이 입력 방법을 지원하는 범위에 따라 동작합니다.
+**Fedora 패키지로 설치**하려면 COPR 저장소를 켜고 데스크톱에 맞는 패키지를 설치한 뒤 다시 로그인합니다. 설정 방법은 아래 GNOME과 KDE 항목과 같습니다.
+
+```sh
+sudo dnf copr enable nobadwordss/auto-hangul-en
+sudo dnf install ibus-auto-hangul-en     # GNOME
+sudo dnf install fcitx5-auto-hangul-en   # KDE Plasma
+```
+
+**GNOME에서 소스로 설치**할 때는 Fedora의 `gcc`, `pkgconf-pkg-config`, `glib2-devel`, `ibus-devel`, `quickjs-ng-devel`을 준비하고 `sudo make install-light`를 실행하면 경량판이 설치됩니다. 실행 시에는 IBus와 `quickjs-ng-libs`가 필요합니다. 기존 GJS판을 선택하려면 `sudo make install-gjs`를 사용합니다. `make install`은 개발 헤더 유무에 따라 판을 선택합니다. 설치 후 다시 로그인합니다. GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 자동 입력기**를 추가하고 선택합니다. 운영체제와 앱이 입력 방법을 지원하는 범위에 따라 동작합니다.
 
 ### KDE Plasma (Fcitx 5)
 

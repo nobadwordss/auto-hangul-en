@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stage=$(mktemp -d)
-trap 'rm -rf -- "$stage"' EXIT
+# The document portal may unmount $stage/run/doc a moment after the session ends.
+trap 'status=$?; rm -rf -- "$stage" 2>/dev/null || { sleep 1; rm -rf -- "$stage"; }; exit $status' EXIT
 make --quiet install DESTDIR="$stage"
 components="$stage/usr/share/ibus/component"
 sed -i "s|<exec>/usr/|<exec>$stage/usr/|" "$components/auto-hangul-en.xml"

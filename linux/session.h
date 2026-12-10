@@ -2,6 +2,7 @@
 // one JavaScript TypingSession per input context.
 #pragma once
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <gio/gio.h>
 #include <quickjs.h>
@@ -35,14 +36,57 @@ static inline gboolean session_password_prompt(void) {
 }
 
 static JSContext *js;
-static JSValue session_class;
+static JSValue api, session_class;
 static JSAtom press_method, reset_method;
+static char *learned_path;
 
 typedef struct {
     char *commit;     // text to send to the application
     char *shown;      // text still being composed
     gboolean handled; // FALSE: the application gets the key as well
 } SessionResult;
+
+static inline void core_call(const char *name, JSValue *arg, char **text) {
+    JSValue function = JS_GetPropertyStr(js, api, name);
+    JSValue value = JS_Call(js, function, api, arg ? 1 : 0, arg);
+    if (JS_IsException(value)) {
+        JS_FreeValue(js, JS_GetException(js));
+        g_warning("Auto Hangul: %s failed", name);
+    } else if (text) {
+        const char *result = JS_ToCString(js, value);
+        *text = g_strdup(result ? result : "");
+        if (result)
+            JS_FreeCString(js, result);
+    }
+    JS_FreeValue(js, value);
+    JS_FreeValue(js, function);
+}
+
+// Words the writer corrected, kept between sessions, readable only by them.
+static inline void learned_load(void) {
+    learned_path = g_build_filename(g_get_user_data_dir(), "auto-hangul-en", "learned.txt", NULL);
+    char *text = NULL;
+    if (!g_file_get_contents(learned_path, &text, NULL, NULL))
+        return;
+    JSValue arg = JS_NewString(js, text);
+    core_call("loadLearned", &arg, NULL);
+    JS_FreeValue(js, arg);
+    g_free(text);
+}
+
+static inline void learned_save(void) {
+    char *text = NULL;
+    core_call("learnedText", NULL, &text);
+    char *dir = g_path_get_dirname(learned_path);
+    GError *error = NULL;
+    if (!text || g_mkdir_with_parents(dir, 0700) ||
+        !g_file_set_contents_full(learned_path, text, -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, &error)) {
+        g_warning("Auto Hangul: cannot save %s: %s", learned_path, error ? error->message : g_strerror(errno));
+        g_clear_error(&error);
+    }
+    g_free(dir);
+    g_free(text);
+}
 
 static inline gboolean core_load(void) {
     JSRuntime *runtime = JS_NewRuntime();
@@ -61,19 +105,23 @@ static inline gboolean core_load(void) {
         return FALSE;
     JS_FreeValue(js, result);
     JSValue global = JS_GetGlobalObject(js);
-    JSValue api = JS_GetPropertyStr(js, global, "Dubeolsik");
+    api = JS_GetPropertyStr(js, global, "Dubeolsik");
     session_class = JS_GetPropertyStr(js, api, "TypingSession");
     press_method = JS_NewAtom(js, "press");
     reset_method = JS_NewAtom(js, "reset");
-    JS_FreeValue(js, api);
     JS_FreeValue(js, global);
-    return JS_IsConstructor(js, session_class);
+    if (!JS_IsConstructor(js, session_class))
+        return FALSE;
+    learned_load();
+    return TRUE;
 }
 
 // Free every session first.
 static inline void core_unload(void) {
     JSRuntime *runtime = JS_GetRuntime(js);
     JS_FreeValue(js, session_class);
+    JS_FreeValue(js, api);
+    g_free(learned_path);
     JS_FreeAtom(js, press_method);
     JS_FreeAtom(js, reset_method);
     JS_FreeContext(js);
@@ -125,8 +173,12 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
         return failed;
     }
     JSValue handled = JS_GetPropertyStr(js, result, "handled");
+    JSValue learned = JS_GetPropertyStr(js, result, "learned");
     SessionResult out = { session_take_string(result, "commit"), session_take_string(result, "text"),
                           JS_ToBool(js, handled) > 0 };
+    if (JS_ToBool(js, learned) > 0)
+        learned_save();
+    JS_FreeValue(js, learned);
     JS_FreeValue(js, handled);
     JS_FreeValue(js, result);
     return out;
