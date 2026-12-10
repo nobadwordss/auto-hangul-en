@@ -55,8 +55,8 @@
 
 ```bash
 prior=(old-mixed.jsonl old-news-qa.jsonl first.jsonl final.jsonl apparel.jsonl general.jsonl)
-python3 tests/context-corpus.py --reviews '001(2).csv' --exclude "${prior[@]}" --out new-tops.jsonl
-python3 tests/context-corpus.py --reviews '002(1).csv' --exclude "${prior[@]}" new-tops.jsonl --out new-outer.jsonl
+python3 tests/context-corpus.py --language mixed --reviews '001(2).csv' --exclude "${prior[@]}" --out new-tops.jsonl
+python3 tests/context-corpus.py --language mixed --reviews '002(1).csv' --exclude "${prior[@]}" new-tops.jsonl --out new-outer.jsonl
 for corpus in apparel.jsonl new-tops.jsonl new-outer.jsonl; do
   node tests/context-accuracy.js --compare-engine tests/fixtures/size-context-engine/dubeolsik.js < "$corpus"
 done

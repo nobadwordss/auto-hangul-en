@@ -1,5 +1,7 @@
 """Send test keystrokes solely to the compositor started by wayland.sh."""
+import json
 import os
+import select
 import gi
 import re
 import subprocess
@@ -10,20 +12,20 @@ from pathlib import Path
 
 from gi.repository import Gio, GLib
 
-def field_probe(tab=False):
+def field_probe(mode):
     gi.require_version("Gtk", "4.0")
     from gi.repository import Gtk
     Gtk.init()
     loop = GLib.MainLoop()
     window = Gtk.Window()
     entry = Gtk.Entry()
-    if not tab:
+    if mode == "--password-probe":
         entry.set_visibility(False)
         entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
     def submit(widget):
         print(widget.get_text(), flush=True)
         loop.quit()
-    if tab:
+    if mode == "--tab-probe":
         second = Gtk.Entry()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(entry)
@@ -33,6 +35,12 @@ def field_probe(tab=False):
             print(entry.get_text() + "|" + widget.get_text(), flush=True)
             loop.quit()
         second.connect("activate", submit_pair)
+    elif mode == "--corpus-probe":
+        def emit_row(widget):
+            print(json.dumps(widget.get_text()), flush=True)
+            widget.set_text("")
+        entry.connect("activate", emit_row)
+        window.set_child(entry)
     else:
         entry.connect("activate", submit)
         window.set_child(entry)
@@ -41,8 +49,8 @@ def field_probe(tab=False):
     loop.run()
 
 
-if sys.argv[1:] in (["--password-probe"], ["--tab-probe"]):
-    field_probe(tab=sys.argv[1] == "--tab-probe")
+if sys.argv[1:] in (["--password-probe"], ["--tab-probe"], ["--corpus-probe"]):
+    field_probe(sys.argv[1])
     sys.exit()
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -79,9 +87,43 @@ def type_text(text):
         tap(ord(char))
 
 
-def check(app, hidden=False):
+def switch_source(expected):
+    key(0xffeb, True)  # Super+Space: GNOME input source selector
+    tap(32)
+    key(0xffeb, False)
+    for _ in range(50):
+        if subprocess.check_output(["ibus", "engine"], text=True).strip() == expected:
+            return
+        time.sleep(.05)
+    raise AssertionError("GNOME did not select " + expected)
+
+
+def replay_corpus(proc):
+    scores = {}
+    with open(os.environ["IME_WAYLAND_CASES"]) as src:
+        for index, line in enumerate(src, 1):
+            row = json.loads(line)
+            for char in row["keys"]:
+                key(ord(char), True)
+                key(ord(char), False)
+                time.sleep(.003)
+            tap(0xff0d)
+            if not select.select([proc.stdout], [], [], 5)[0]:
+                raise RuntimeError(f"GTK did not submit row {index}")
+            actual = json.loads(proc.stdout.readline())
+            if actual != row["predicted"]:
+                raise AssertionError(f"GTK row {index}: expected {row['predicted']!r}, got {actual!r}")
+            score = scores.setdefault(row["group"], [0, 0])
+            score[0] += actual == row["text"]
+            score[1] += 1
+    if not scores:
+        raise AssertionError("Empty Wayland corpus")
+    print("GTK corpus, exact original / tested:", scores, flush=True)
+
+
+def check(app, hidden=False, korean=False):
     args = [app, "--entry", "--title=IME Wayland test", "--text=Input"]
-    if app in ("password-probe", "tab-probe"):
+    if app in ("password-probe", "tab-probe", "corpus-probe"):
         args = [sys.executable, __file__, "--" + app]
     elif hidden:
         args.append("--hide-text")
@@ -102,15 +144,28 @@ def check(app, hidden=False):
             else:
                 raise RuntimeError("Wayland keyboard focus timed out: " + data[-2000:])
             time.sleep(.25)
+            if app == "corpus-probe":
+                replay_corpus(proc)
+                if "zwp_text_input_v3" not in trace.read_text(errors="replace"):
+                    raise AssertionError("No Wayland text input protocol for corpus")
+                return True
             if app == "tab-probe":
                 type_text("TVdptj xl ")
                 tap(0xff09)  # Tab: commit and move to the next field
                 type_text("tkdlwm Codexdptjsms")
                 expected = "TV에서 티 |사이즈 Codex에서는"
+            elif korean:
+                type_text("gmlstor xl rndlq. qhxhd xl wkf dksskdy")
+                expected = "흰색 티 구입. 보통 티 잘 안나요"
             elif hidden:
-                type_text("gkrh")
-                expected = "gkrh"
+                if app != "password-probe":
+                    switch_source("auto-hangul-en-raw")
+                type_text("gkrh-90x")
+                tap(0xff08)
+                expected = "gkrh-90"
             else:
+                type_text("xl ")
+                tap(0xff1b)  # Cancel held word; Esc must not reach the dialog.
                 type_text("Claude Code gkrh Codex rmflrh Grok go")
                 tap(0xffbf)  # F2
                 type_text(" gkr")
@@ -130,6 +185,7 @@ def check(app, hidden=False):
                 type_text(" mtkdlwm tkdlwmsms xl, xl tkdlwm, gmls xl gkswkd")
                 type_text(" 183/76 xl, 2xl, fpdldjem xl tkdlwm, xl dksdp")
                 type_text(" tkdlwm: xl, fhrh xl tkdlwm, qhxhd xl wkf dksskdy")
+                type_text(" gmlstor xl rndlq")
                 expected = "Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
                 expected += " 채널A 채널A에서 갤럭시S"
                 expected += " 몇m이나 올레tv에서"
@@ -137,6 +193,7 @@ def check(app, hidden=False):
                 expected += " m사이즈 사이즈는 xl, xl 사이즈, 흰 티 한장"
                 expected += " 183/76 xl, 2xl, 레이어드 티 사이즈, 티 안에"
                 expected += " 사이즈: xl, 로고 티 사이즈, 보통 티 잘 안나요"
+                expected += " 흰색 티 구입"
             tap(0xff0d)  # Return
             actual = proc.communicate(timeout=6)[0].rstrip("\n")
             protocol = trace.read_text(errors="replace")
@@ -146,12 +203,14 @@ def check(app, hidden=False):
                 raise AssertionError("No native Wayland text-input-v3 content type observed")
             if app == "password-probe" and not any(int(p) == 8 for _, p in content_types):
                 raise AssertionError("GTK password purpose was not advertised")
-            if hidden and app != "password-probe" and not proc.returncode and actual != expected:
-                print(f"{app}: hidden-field bypass FAILED, synthetic input became {actual!r}", flush=True)
-                return False
+            if hidden and app != "password-probe":
+                if re.search(r'\.preedit_string\("[^"]+', protocol):
+                    raise AssertionError("Raw source exposed preedit")
+                switch_source("auto-hangul-en")
             if proc.returncode or actual != expected:
                 raise AssertionError(f"{app}: expected {expected!r}, got {actual!r} (exit {proc.returncode})")
-            print(f"{app} ({'hidden' if hidden else 'mixed'}): {actual}", flush=True)
+            case = "hidden" if hidden else "korean" if korean else "mixed"
+            print(f"{app} ({case}): {actual}", flush=True)
             return True
         finally:
             if proc.poll() is None:
@@ -166,10 +225,26 @@ try:
     time.sleep(.5)
     check("yad")
     check("zenity")
+    for app in ("yad", "zenity"):
+        check(app, korean=True)
     check("tab-probe")
     check("password-probe", hidden=True)
-    hidden_results = [check(app, hidden=True) for app in ("yad", "zenity")]
-    if not all(hidden_results):
-        sys.exit(1)
+    for app in ("yad", "zenity"):
+        check(app, hidden=True)
+    if os.environ.get("IME_WAYLAND_CASES"):
+        check("corpus-probe")
+    # Meta may be mapped to a physical Mod on this seat. Test the IBus bit directly.
+    gi.require_version("IBus", "1.0")
+    from gi.repository import IBus
+    IBus.init()
+    ibus = IBus.Bus.new()
+    context = ibus.create_input_context("ime-shortcut-probe")
+    context.set_capabilities(IBus.Capabilite.FOCUS | IBus.Capabilite.PREEDIT_TEXT)
+    context.focus_in()
+    assert ibus.set_global_engine("auto-hangul-en")
+    assert context.process_key_event(ord("x"), 0, 0)
+    assert context.process_key_event(0xff1b, 0, 0)
+    assert not context.process_key_event(ord("x"), 0, IBus.ModifierType.META_MASK)
+    print("IBus Meta+x passed through", flush=True)
 finally:
     remote("Stop")

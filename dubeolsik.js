@@ -743,6 +743,8 @@ var Dubeolsik = (() => {
   const sizeHeading = /(?:사이즈|싸이즈|치수)\s*:\s*$|(?:^|\D)(?:9[05]|1[01][05]|120)\s*\(\s*$|(?:^|\s)상의(?:를)?\s*$/;
   const clothingNumber = /(?:상의|평소|보통)\s*(?:9[05]|1[01][05]|120)(?!\d)|(?:^|\D)1[4-9]\d(?:이면|이상|\s*(?:초반|중반|후반))|(?:^|\D)1[4-9]\d\s*[/ ]\s*(?:몸무게)?\d{2}(?!\d)|키\s*1[4-9]\d\s*(?:[/ ]\s*)?몸무게\s*\d{2,3}/;
   const shirtDescription = /(?:로고|반팔|긴팔|크루넥|기능성|두꺼운|얇은|똑같은|숏기장에)$|^(?:긴|짧은|싼|다른|이런|그런|박시한|크롭)$/;
+  const shirtColor = /^(?:흰색|검은색|검정색|핑크색|회색|남색|파란색|빨간색)$/;
+  const wearingShirt = /^(?:입어|입으|입는|입고|입을|받쳐|비치|가$)/;
   const visibleSign = /^(?:(?:잘|팍|뽝)\s+)?(?:안\s*)?(?:나(?:는|지|서|고|요|게|네)|난(?:다|다고)|날(?:까|듯|$)|남$)/;
   const bodyComparison = /(?:체격|덩치|마른사람|키.{0,8}비슷|체형.{0,6}기준|스펙.{0,6}비슷)/;
 
@@ -754,7 +756,11 @@ var Dubeolsik = (() => {
         const xl = size.label === "xl";
         const multiplier = xl && /(?:^|\D)[2-9]$/.test(trail);
         const tee = xl && (teeCue.test(last) || garmentModifier.test(last) || garmentUse.test(right) ||
-          shirtDescription.test(last) || visibleSign.test(right) || /^(?:하나(?:만|씩)?$|뒤에)/.test(right) ||
+          shirtDescription.test(last) || right.startsWith("자체") ||
+          ((shirtColor.test(last) || /기본 (?:블랙|화이트) $/.test(trail)) && (fitCue.test(right) || wearingShirt.test(right))) ||
+          (/(?:안에(?: 무조건)?|안에 [가-힣]+운|어떤) $/.test(trail) && wearingShirt.test(right)) ||
+          (/^(?:입는|입었던|구입하는)$/.test(last) && (!right || right.startsWith("중에"))) ||
+          visibleSign.test(right) || /^(?:하나(?:만|씩)?$|뒤에)/.test(right) ||
           (/샀는데$/.test(last) && /^(?:예쁘|이쁘)/.test(right)) ||
           (usualSize.test(last) && /^(?:[sml]|xx?l)사이즈/i.test(right)) ||
           (/샀으면$/.test(last) && right === "입고") ||
@@ -824,7 +830,9 @@ var Dubeolsik = (() => {
       if (this.trail.endsWith(".") && (key === "space" || (/\d\.$/.test(this.trail) && !/^\d$/.test(key)))) {
         this.trail = "";
       }
-      if (/^[a-z]$/i.test(key)) {
+      if (key === "escape" && this.pending && !this.raw) {
+        this.reset();
+      } else if (/^[a-z]$/i.test(key)) {
         this.raw += key;
       } else if (key === "backspace" && (this.raw || this.pending)) {
         if (this.raw) this.raw = this.raw.slice(0, -1);

@@ -42,7 +42,7 @@ static gboolean process_key(IBusEngine *engine, guint key, guint code, guint sta
     (void) code;
     AutoEngine *self = (AutoEngine *)engine;
     const guint shortcuts = IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_MOD3_MASK |
-        IBUS_MOD4_MASK | IBUS_MOD5_MASK | IBUS_SUPER_MASK | IBUS_HYPER_MASK;
+        IBUS_MOD4_MASK | IBUS_MOD5_MASK | IBUS_SUPER_MASK | IBUS_META_MASK | IBUS_HYPER_MASK;
     if (self->private_field || (state & IBUS_RELEASE_MASK) ||
         key == IBUS_KEY_Shift_L || key == IBUS_KEY_Shift_R || key == IBUS_KEY_Caps_Lock)
         return FALSE;
@@ -160,6 +160,7 @@ int main(void) {
         return 1;
     IBusFactory *factory = ibus_factory_new(ibus_bus_get_connection(bus));
     ibus_factory_add_engine(factory, "auto-hangul-en", auto_engine_get_type());
+    ibus_factory_add_engine(factory, "auto-hangul-en-raw", IBUS_TYPE_ENGINE);
     g_signal_connect(bus, "disconnected", G_CALLBACK(disconnected), NULL);
     if (ibus_bus_request_name(bus, "org.freedesktop.IBus.AutoHangulEn", IBUS_BUS_NAME_FLAG_DO_NOT_QUEUE)
             != IBUS_BUS_REQUEST_NAME_REPLY_PRIMARY_OWNER)

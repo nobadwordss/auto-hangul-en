@@ -79,6 +79,24 @@ test("보류 중 공백 삭제, 수동 교정, 취소와 필드 전환", () => {
   assert.equal(typeInto(s, "티") + s.press("break").commit, "티");
 });
 
+test("공백 뒤 Esc는 보류한 조합을 취소하고 다음 Esc는 앱에 전달", () => {
+  for (const text of ["xl ", "xl 잘 "]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text), "");
+    const result = s.press("escape");
+    assert.equal(result.handled, true);
+    assert.equal(result.text + result.commit, "");
+    assert.equal(s.press("escape").handled, false);
+  }
+});
+
+test("옷 색상과 겹쳐 입는 문맥에서 티를 보존", () => {
+  for (const text of ["흰색 티 구입", "블랙 xl 구매했는데", "기본 블랙 티 사려고", "안에 티 입으면", "어떤 티 입어도", "사이즈는 xl 입으면"]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+});
+
 test("한 음절, 채팅 자모, 영문 약어의 한국어 뒷말과 실제 영단어 구분", () => {
   for (const word of ["끝", "천", "된", "는", "웃겨ㅋㅋ", "영화ㅎㅎ", "ㅠㅠ", "dd", "mm", "fizz",
     "Rock", "얘가", "tv에서", "issue를", "YH무역", "B급영화", "M버스", "FA컵", "G에"]) {

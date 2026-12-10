@@ -41,8 +41,8 @@
 이전 평가 파일 네 개는 [직전 평가의 재현 절차](unseen-accuracy.ko.md)를 따른다.
 
 ```sh
-python3 tests/context-corpus.py --reviews tops.csv --exclude old-mixed.jsonl old-news-qa.jsonl first.jsonl final.jsonl --out apparel.jsonl
-python3 tests/context-corpus.py --sts sts-train.json --exclude old-mixed.jsonl old-news-qa.jsonl first.jsonl final.jsonl apparel.jsonl --out general.jsonl
+python3 tests/context-corpus.py --language mixed --reviews tops.csv --exclude old-mixed.jsonl old-news-qa.jsonl first.jsonl final.jsonl --out apparel.jsonl
+python3 tests/context-corpus.py --language mixed --sts sts-train.json --exclude old-mixed.jsonl old-news-qa.jsonl first.jsonl final.jsonl apparel.jsonl --out general.jsonl
 node tests/context-accuracy.js < apparel.jsonl
 node tests/context-accuracy.js < general.jsonl
 node dubeolsik.test.js

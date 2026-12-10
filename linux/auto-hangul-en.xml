@@ -14,5 +14,14 @@
       <symbol>한A</symbol>
       <icon>input-keyboard</icon>
     </engine>
+    <engine>
+      <name>auto-hangul-en-raw</name>
+      <language>ko</language>
+      <longname>한영 원문 입력</longname>
+      <description>키 입력을 변환 없이 앱에 전달</description>
+      <layout>us</layout>
+      <symbol>원</symbol>
+      <icon>input-keyboard</icon>
+    </engine>
   </engines>
 </component>

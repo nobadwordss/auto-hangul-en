@@ -10,9 +10,10 @@ import unicodedata
 
 parser = argparse.ArgumentParser()
 sources = parser.add_mutually_exclusive_group(required=True)
-sources.add_argument("--reviews", type=Path)
+sources.add_argument("--reviews", type=Path, nargs="+")
 sources.add_argument("--sts", type=Path)
 parser.add_argument("--exclude", nargs="+", required=True, type=Path)
+parser.add_argument("--language", choices=("mixed", "korean", "both"), default="both")
 parser.add_argument("--out", required=True, type=Path)
 args = parser.parse_args()
 
@@ -23,9 +24,10 @@ def key(text):
 
 def source_text():
     if args.reviews:
-        with args.reviews.open(encoding="utf-8-sig") as src:
-            for row in csv.DictReader(src):
-                yield row["리뷰내용"]
+        for path in args.reviews:
+            with path.open(encoding="utf-8-sig") as src:
+                for row in csv.DictReader(src):
+                    yield row["리뷰내용"]
     else:
         for row in json.loads(args.sts.read_text()):
             yield row["sentence1"]
@@ -38,7 +40,8 @@ overlap = duplicates = count = 0
 with args.out.open("w") as dst:
     for original in source_text():
         text = " ".join(unicodedata.normalize("NFC", html.unescape(original)).split())
-        if not re.search("[가-힣]", text) or not re.search("[A-Za-z]", text):
+        language = "mixed" if re.search("[A-Za-z]", text) else "korean"
+        if not re.search("[가-힣]", text) or args.language not in ("both", language):
             continue
         k = key(text)
         if k in prior:

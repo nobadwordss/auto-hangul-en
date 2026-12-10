@@ -11,7 +11,7 @@ const modes = oldSession ? ["priorContext", "both"] : ["previous", "none", "left
 const tokens = /[A-Za-z가-힣ㄱ-ㅎㅏ-ㅣ]+/g;
 const count = () => ({ correct: 0, total: 0 });
 const totals = Object.fromEntries(modes.map(mode => [mode, {
-  reviews: count(), mSize: count(), xl: count(), digitXL: count(), otherXL: count(), tee: count(), sizes: count(),
+  reviews: count(), koreanReviews: count(), mixedReviews: count(), koreanWithoutLatinOutput: count(), koreanTee: count(), mSize: count(), xl: count(), digitXL: count(), otherXL: count(), tee: count(), sizes: count(),
 }]));
 const paired = Object.fromEntries(modes.filter(m => m !== "both").map(mode => [mode, { gained: 0, lost: 0 }]));
 const targets = { xl: { gained: 0, lost: 0 }, tee: { gained: 0, lost: 0 } };
@@ -43,6 +43,7 @@ let row = 0;
 for (const line of fs.readFileSync(0, "utf8").trim().split("\n")) {
   row++;
   const { text } = JSON.parse(line);
+  const koreanOnly = !/[A-Za-z]/.test(text);
   const matches = [...text.matchAll(tokens)];
   const words = matches.map(m => m[0]);
   let before;
@@ -51,6 +52,8 @@ for (const line of fs.readFileSync(0, "utf8").trim().split("\n")) {
     const predicted = replay(text, mode);
     answers[mode] = predicted === text;
     record(totals[mode].reviews, answers[mode]);
+    record(koreanOnly ? totals[mode].koreanReviews : totals[mode].mixedReviews, answers[mode]);
+    if (koreanOnly) record(totals[mode].koreanWithoutLatinOutput, !/[A-Za-z]/.test(predicted));
     const predictedWords = predicted.match(tokens);
     if (mode === "priorContext") before = predictedWords;
     assert.equal(predictedWords.length, words.length, "Changed token boundaries");
@@ -62,7 +65,10 @@ for (const line of fs.readFileSync(0, "utf8").trim().split("\n")) {
         const attachedDigit = /\d/.test(text.charAt(matches[i].index - 1));
         record(attachedDigit ? totals[mode].digitXL : totals[mode].otherXL, ok);
       }
-      if (word === "티") record(totals[mode].tee, ok);
+      if (word === "티") {
+        record(totals[mode].tee, ok);
+        if (koreanOnly) record(totals[mode].koreanTee, ok);
+      }
       if (before && mode === "both" && (word === "xl" || word === "티")) {
         if ((before[i] === word) !== ok) targets[word === "xl" ? "xl" : "tee"][ok ? "gained" : "lost"]++;
         if (diagnostics && (!ok || before[i] !== word)) {

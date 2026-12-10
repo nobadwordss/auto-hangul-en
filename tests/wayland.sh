@@ -16,7 +16,7 @@ unset DISPLAY XAUTHORITY GTK_IM_MODULE DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRE
 dbus-run-session -- bash -eu <<'SESSION'
 gsettings set org.gnome.shell welcome-dialog-last-shown-version "99"
 gsettings set org.gnome.shell disable-user-extensions true
-gsettings set org.gnome.desktop.input-sources sources "[('ibus', 'auto-hangul-en')]"
+gsettings set org.gnome.desktop.input-sources sources "[('ibus', 'auto-hangul-en'), ('ibus', 'auto-hangul-en-raw')]"
 ibus-daemon --single --panel=disable --emoji-extension=disable --cache=none --address="$IBUS_ADDRESS" >"$XDG_RUNTIME_DIR/ibus.log" 2>&1 &
 daemon=$!
 for i in {1..150}; do

@@ -59,7 +59,7 @@ work=$(mktemp -d)
 patch -o "$work/reference.js" "$ref/dubeolsik.js" < "$ref/measurement-context.patch"
 prior=(old-mixed.jsonl old-news-qa.jsonl first.jsonl final.jsonl apparel.jsonl general.jsonl new-tops.jsonl new-outer.jsonl)
 for file in '001(3)' '002(2)' '003(1)'; do
-  python3 tests/context-corpus.py --reviews "$file.csv" --exclude "${prior[@]}" --out "$work/$file.jsonl"
+  python3 tests/context-corpus.py --language mixed --reviews "$file.csv" --exclude "${prior[@]}" --out "$work/$file.jsonl"
   prior+=("$work/$file.jsonl")
 done
 cat new-tops.jsonl new-outer.jsonl > "$work/dev.jsonl"

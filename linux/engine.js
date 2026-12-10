@@ -73,6 +73,7 @@ const bus = IBus.Bus.new();
 if (!bus.is_connected()) throw new Error("IBus 연결 실패");
 const factory = IBus.Factory.new(bus.get_connection());
 factory.add_engine("auto-hangul-en", AutoHangul.$gtype);
+factory.add_engine("auto-hangul-en-raw", IBus.Engine.$gtype);
 bus.connect("disconnected", () => IBus.quit());
 bus.request_name("org.freedesktop.IBus.AutoHangulEn", 0);
 IBus.main();
