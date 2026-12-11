@@ -17,11 +17,11 @@
       <label for="editor">입력</label>
       <textarea id="editor" autofocus spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="hint" placeholder="여기에 입력하세요"></textarea>
       <footer>
-        <span id="mode">입력 대기</span>
+        <div class="status"><span id="mode">입력 대기</span><code id="preview"></code></div>
         <button id="toggle" type="button" disabled>현재 단어 전환 <kbd>F2</kbd></button>
       </footer>
     </section>
-    <p class="note">스페이스로 단어를 확정합니다. 판정이 다르면 확정 전에 F2로 한글과 영문을 바꿀 수 있습니다.</p>
+    <p class="note">입력 중이나 스페이스를 누른 직후에 F2로 단어를 바꿀 수 있습니다. 예를 들어 <code>go</code> 뒤에 스페이스와 F2를 누르면 ‘해 ’가 됩니다.</p>
   </main>
 </body>
 </html>

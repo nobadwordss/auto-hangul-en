@@ -41,8 +41,9 @@ static JSAtom press_method, reset_method;
 typedef struct {
     char *commit;     // text to send to the application
     char *shown;      // text still being composed
-    char *alternative; // what F2 would turn the word into
+    char *hint;       // auxiliary text, separate from the document
     gboolean handled; // FALSE: the application gets the key as well
+    int remove;       // verified preceding characters to replace on F2
 } SessionResult;
 
 static inline gboolean core_load(void) {
@@ -105,7 +106,8 @@ static inline gboolean session_ignores(guint key) {
     return key == 0xffe1 || key == 0xffe2 || key == 0xffe5;
 }
 
-static inline SessionResult session_press(JSValue session, guint key, gboolean shift, gboolean shortcut) {
+static inline SessionResult session_press(JSValue session, guint key, gboolean shift, gboolean shortcut,
+                                           const char *surrounding, int cursor) {
     const char *action = "break";
     char letter[] = { (char)key, 0 };
     if (!shortcut) {
@@ -115,19 +117,36 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
         else if (key == 0xff08) action = "backspace";
         else if (key == 0xff1b) action = "escape";
     }
-    JSValue arg = JS_NewString(js, action);
-    JSValue result = JS_Invoke(js, session, press_method, 1, &arg);
-    JS_FreeValue(js, arg);
+    JSValue args[] = { JS_NewString(js, action), JS_NewInt32(js, cursor), JS_UNDEFINED };
+    if (key == 0xffbf && !shortcut && surrounding && cursor > 0) {
+        JSValue length = JS_GetPropertyStr(js, session, "previousLength");
+        int32_t chars = 0;
+        JS_ToInt32(js, &chars, length);
+        JS_FreeValue(js, length);
+        if (chars > 0 && chars <= cursor && cursor <= g_utf8_strlen(surrounding, -1)) {
+            const char *end = g_utf8_offset_to_pointer(surrounding, cursor);
+            const char *start = g_utf8_offset_to_pointer(end, -chars);
+            args[2] = JS_NewStringLen(js, start, end - start);
+        }
+    }
+    JSValue result = JS_Invoke(js, session, press_method, 3, args);
+    JS_FreeValue(js, args[0]);
+    JS_FreeValue(js, args[2]);
     if (JS_IsException(result)) {
         JS_FreeValue(js, JS_GetException(js));
         g_warning("Auto Hangul: candidate evaluation failed");
         session_reset(session);
-        SessionResult failed = { g_strdup(""), g_strdup(""), g_strdup(""), FALSE };
+        SessionResult failed = { g_strdup(""), g_strdup(""), g_strdup(""), FALSE, 0 };
         return failed;
     }
     JSValue handled = JS_GetPropertyStr(js, result, "handled");
     SessionResult out = { session_take_string(result, "commit"), session_take_string(result, "text"),
-                          session_take_string(result, "alternative"), JS_ToBool(js, handled) > 0 };
+                          session_take_string(result, "hint"), JS_ToBool(js, handled) > 0, 0 };
+    if (key == 0xffbf) {
+        JSValue count = JS_GetPropertyStr(js, result, "remove");
+        if (JS_IsNumber(count)) JS_ToInt32(js, &out.remove, count);
+        JS_FreeValue(js, count);
+    }
     JS_FreeValue(js, handled);
     JS_FreeValue(js, result);
     return out;
@@ -136,5 +155,5 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
 static inline void session_result_clear(SessionResult *result) {
     g_free(result->commit);
     g_free(result->shown);
-    g_free(result->alternative);
+    g_free(result->hint);
 }

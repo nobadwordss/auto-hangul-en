@@ -3,6 +3,7 @@ import json
 import os
 import select
 import gi
+from itertools import groupby
 import re
 import subprocess
 import sys
@@ -25,7 +26,7 @@ def field_probe(mode):
     def submit(widget):
         print(widget.get_text(), flush=True)
         loop.quit()
-    if mode == "--tab-probe":
+    if mode in ("--tab-probe", "--focus-probe"):
         second = Gtk.Entry()
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.append(entry)
@@ -35,6 +36,17 @@ def field_probe(mode):
             print(entry.get_text() + "|" + widget.get_text(), flush=True)
             loop.quit()
         second.connect("activate", submit_pair)
+        if mode == "--focus-probe":
+            # Move focus without a key event that could flush a pending preedit.
+            def on_change(widget):
+                if widget.get_text() == "티 ":
+                    GLib.idle_add(move_focus)
+
+            def move_focus():
+                second.grab_focus()
+                return False
+
+            entry.connect("changed", on_change)
     elif mode == "--corpus-probe":
         def emit_row(widget):
             print(json.dumps(widget.get_text()), flush=True)
@@ -74,7 +86,7 @@ def terminal_probe():
     loop.run()
 
 
-if sys.argv[1:] in (["--password-probe"], ["--tab-probe"], ["--corpus-probe"]):
+if sys.argv[1:] in (["--password-probe"], ["--tab-probe"], ["--focus-probe"], ["--corpus-probe"]):
     field_probe(sys.argv[1])
     sys.exit()
 if sys.argv[1:] == ["--terminal-probe"]:
@@ -151,7 +163,7 @@ def replay_corpus(proc):
 
 def check(app, hidden=False, korean=False):
     args = [app.replace("other-password", "zenity"), "--entry", "--title=IME Wayland test", "--text=Input"]
-    if app in ("password-probe", "tab-probe", "corpus-probe", "terminal-probe"):
+    if app in ("password-probe", "tab-probe", "focus-probe", "corpus-probe", "terminal-probe"):
         args = [sys.executable, __file__, "--" + app]
     elif hidden:
         args.append("--hide-text")
@@ -202,6 +214,11 @@ def check(app, hidden=False, korean=False):
                 os.close(waiting)
                 type_text(" gksrmf")
                 expected = "dkssudgktpdy 한글"
+            elif app == "focus-probe":
+                type_text("xl ")
+                time.sleep(.35)
+                type_text("go")
+                expected = "티 |go"
             elif app == "tab-probe":
                 type_text("TVdptj xl ")
                 tap(0xff09)  # Tab: commit and move to the next field
@@ -217,6 +234,10 @@ def check(app, hidden=False, korean=False):
                 tap(0xff08)
                 expected = "gkrh-90"
             else:
+                type_text("claude gksrmf go ")
+                tap(0xffbf)  # F2 after Space: change go to 해, retaining the space.
+                type_text("xl ")
+                tap(0xffbf)  # 티 to xl
                 type_text("xl")
                 tap(0xff1b)  # Cancel the word; Esc must not reach the dialog.
                 type_text("Claude Code gkrh Codex rmflrh Grok go")
@@ -238,7 +259,7 @@ def check(app, hidden=False, korean=False):
                 type_text(" mtkdlwm 183/76 work did 2xl")
                 tap(0xffbf)  # F2
                 type_text(", xl")
-                expected = "Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
+                expected = "claude 한글 해 xl Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
                 expected += " 채널A 채널A에서 갤럭시S"
                 expected += " 몇m이나 올레tv에서"
                 expected += " 끝 영화ㅋㅋ tv에서 YH무역 mm 무게kg"
@@ -251,6 +272,15 @@ def check(app, hidden=False, korean=False):
             if not content_types:
                 raise AssertionError("No native Wayland text-input-v3 content type observed")
             shown = "".join(re.findall(r'\.preedit_string\("([^"]*)', protocol))
+            if app in ("yad", "zenity") and not hidden and not korean:
+                # A compositor can resend the same preedit after a cursor update.
+                messages = re.findall(r'\.preedit_string\("([^"]+)', protocol)
+                preedits = [value for value, _ in groupby(messages)]
+                if preedits[:6] != ["c", "cl", "cla", "clau", "claud", "claude"]:
+                    raise AssertionError(f"English spelling changed: {preedits[:6]}")
+                for word in ["한ㄱ", "한글", "go", "티"]:
+                    if word not in preedits:
+                        raise AssertionError(f"Missing {word!r} in {preedits[:30]!r}")
             if app in ("terminal-probe", "other-password") and ("안" in shown or "녕" in shown):
                 raise AssertionError("The password was shown as Korean")
             if app == "password-probe" and not any(int(p) == 8 for _, p in content_types):
@@ -280,6 +310,7 @@ try:
     for app in ("yad", "zenity"):
         check(app, korean=True)
     check("tab-probe")
+    check("focus-probe")
     check("password-probe", hidden=True)
     check("terminal-probe")
     check("other-password")
@@ -293,9 +324,27 @@ try:
     IBus.init()
     ibus = IBus.Bus.new()
     context = ibus.create_input_context("ime-shortcut-probe")
-    context.set_capabilities(IBus.Capabilite.FOCUS | IBus.Capabilite.PREEDIT_TEXT)
+    context.set_capabilities(IBus.Capabilite.FOCUS | IBus.Capabilite.PREEDIT_TEXT |
+                             IBus.Capabilite.AUXILIARY_TEXT)
     context.focus_in()
     assert ibus.set_global_engine("auto-hangul-en")
+    # The application sees the preedit, GNOME Shell receives this separate hint.
+    offers = []
+    context.connect("update-auxiliary-text",
+                    lambda _, text, visible: offers.append(text.get_text() if visible else ""))
+    for char in "claude":
+        assert context.process_key_event(ord(char), 0, 0)
+    assert context.process_key_event(0xff1b, 0, 0)
+    for char in "gksrmf":
+        assert context.process_key_event(ord(char), 0, 0)
+    assert not context.process_key_event(32, 0, 0)
+    assert not context.process_key_event(0xffbf, 0, 0)
+    assert not context.process_key_event(0xff0d, 0, 0)
+    while GLib.MainContext.default().iteration(False):
+        pass
+    assert "Space 치명 · F2 고정" in offers and "F2 gksrmf" in offers, offers
+    assert offers[-1] == "", offers
+    print("IBus preview and dismissal passed", flush=True)
     assert context.process_key_event(ord("x"), 0, 0)
     assert context.process_key_event(0xff1b, 0, 0)
     assert not context.process_key_event(ord("x"), 0, IBus.ModifierType.META_MASK)

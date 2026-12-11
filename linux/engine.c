@@ -36,13 +36,10 @@ static void preedit(AutoEngine *self, const char *text) {
                                               IBUS_ENGINE_PREEDIT_COMMIT);
 }
 
-// Below the word, what F2 would turn it into (치명 under claud and back).
 static void offer(AutoEngine *self, const char *text) {
     if (!*text && !self->offered)
         return;
-    char *label = g_strconcat("F2 ", text, NULL);
-    ibus_engine_update_auxiliary_text(IBUS_ENGINE(self), ibus_text_new_from_string(*text ? label : ""), *text != 0);
-    g_free(label);
+    ibus_engine_update_auxiliary_text(IBUS_ENGINE(self), ibus_text_new_from_string(text), *text != 0);
     self->offered = *text != 0;
 }
 
@@ -55,7 +52,21 @@ static void clear_session(AutoEngine *self, gboolean hide) {
 
 static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shortcut) {
     IBusEngine *engine = IBUS_ENGINE(self);
-    SessionResult result = session_press(self->session, key, shift, shortcut);
+    int cursor = -1;
+    const char *before = NULL;
+    if (!self->terminal && !shortcut && (engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) &&
+        ((key == IBUS_KEY_space && !shift && self->visible) || (key == IBUS_KEY_F2 && !self->visible))) {
+        IBusText *text = NULL;
+        guint pos, anchor;
+        ibus_engine_get_surrounding_text(engine, &text, &pos, &anchor);
+        if (text && pos == anchor && pos <= ibus_text_get_length(text)) {
+            cursor = pos;
+            before = ibus_text_get_text(text);
+        }
+    }
+    SessionResult result = session_press(self->session, key, shift, shortcut, before, cursor);
+    if (result.remove)
+        ibus_engine_delete_surrounding_text(engine, -result.remove, result.remove);
     if (*result.commit) {
         if (self->visible) preedit(self, "");
         self->visible = FALSE;
@@ -63,7 +74,7 @@ static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shor
     }
     if (*result.shown || self->visible) preedit(self, result.shown);
     self->visible = *result.shown != 0;
-    offer(self, result.alternative);
+    offer(self, result.hint);
     session_result_clear(&result);
     return result.handled;
 }
@@ -100,6 +111,10 @@ static void property_activate(IBusEngine *engine, const gchar *name, guint state
         toggle_mode((AutoEngine *)engine);
 }
 
+static void enable(IBusEngine *engine) {
+    ibus_engine_get_surrounding_text(engine, NULL, NULL, NULL);
+}
+
 static void focus_in(IBusEngine *engine) {
     ibus_engine_register_properties(engine, properties);
     show_mode((AutoEngine *)engine);
@@ -134,6 +149,7 @@ static void auto_engine_init(AutoEngine *self) {
 static void auto_engine_class_init(AutoEngineClass *klass) {
     klass->process_key_event = process_key;
     klass->set_content_type = content_type;
+    klass->enable = enable;
     klass->focus_in = focus_in;
     klass->focus_out = focus_out;
     klass->property_activate = property_activate;

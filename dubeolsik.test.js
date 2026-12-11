@@ -16,7 +16,7 @@ function typeInto(session, text) {
   return output;
 }
 
-test("공백과 문장 부호는 바로 확정하고 앞뒤 단어는 판정에 쓰지 않음", () => {
+test("공백과 문장 부호로 어절을 나누고 앞뒤 단어는 판정에 쓰지 않음", () => {
   for (const text of ["흰색 티 구입", "사이즈는 티", "보통 티 잘 안나요", "183/76 티", "m사이즈를 주문"]) {
     const s = new TypingSession();
     assert.equal(typeInto(s, text) + s.press("break").commit, text);
@@ -31,8 +31,8 @@ test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   typeInto(s, "2티");
   const toggled = s.press("toggle");
   assert.equal(toggled.text, "xl");
-  assert.equal(toggled.alternative, "");
-  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", alternative: "", language: undefined, forced: false });
+  assert.equal(toggled.hint, "");
+  assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", hint: "", language: undefined, forced: false });
   typeInto(s, "학");
   assert.equal(s.press("backspace").text, "하");
   const cancelled = s.press("escape");
@@ -55,12 +55,92 @@ test("같은 자음 두 번과 흔한 초성체는 채팅 자모, F2로 영문",
   for (const raw of ["re", "dr", "ac", "add", "odd", "mm", "rtx"]) assert.equal(candidate(raw).text, raw);
 });
 
-test("한글로 보이는 동안 아래에 F2로 바뀔 글자", () => {
+test("영어 철자는 유지하되 접두사에서 끝나면 기존 한글 판정을 확정", () => {
+  for (const word of ["claude", "Claude", "world", "work", "hello"]) {
+    const session = new TypingSession();
+    let prefix = "";
+    for (const key of word) {
+      prefix += key;
+      assert.equal(session.press(key).text, prefix);
+    }
+    assert.equal(session.press("break").commit, word);
+  }
+  const s = new TypingSession();
+  typeInto(s, "clau");
+  assert.equal(s.press("d").hint, "Space 치명 · F2 고정");
+  assert.equal(s.press("e").hint, "");
+  assert.equal(s.press("backspace").text, "claud");
+  assert.equal(s.press("space", 0).commit, "치명 ");
+  assert.equal(s.press("toggle", 3, "치명 ").commit, "claud ");
+  assert.equal(s.press("break").commit, "");
+  typeInto(s, "cl");
+  assert.equal(s.press("toggle").text, "cl");
+  assert.equal(s.press("break").commit, "cl");
+});
+
+test("한글의 다음 초성을 입력할 때 영문으로 돌아가지 않고 철자와 확정 후보를 안내", () => {
   const steps = word => { const s = new TypingSession(); return Array.from(word, key => s.press(key)); };
-  assert.deepEqual(steps("claud").map(r => [r.text, r.alternative]),
-    [["c", ""], ["치", "cl"], ["침", "cla"], ["치며", "clau"], ["치명", "claud"]]);
-  assert.equal(steps("claude").at(-1).alternative, "");
-  assert.deepEqual(steps("gksrmf").at(-1), { commit: "", handled: true, text: "한글", alternative: "gksrmf", language: "ko", forced: false });
+  const korean = steps("gksrmf");
+  assert.deepEqual(korean.map(r => r.text), ["g", "하", "한", "한ㄱ", "한그", "한글"]);
+  assert.equal(korean[3].hint, "Space gksr · F2 고정");
+  assert.equal(korean[5].hint, "F2 gksrmf");
+  assert.equal(steps("dkss")[3].text, "안ㄴ");
+  assert.equal(steps("Codexdptj").at(-1).hint, "F2 Codexdptj");
+  assert.equal(steps("dd").at(-1).text, "ㅇㅇ");
+});
+
+test("공백에서 즉시 확정하고 F2로 확인된 직전 어절과 공백만 교체", () => {
+  for (const [keys, words] of [
+    ["go", ["go", "해", "go"]],
+    ["xl", ["티", "xl", "티"]],
+    ["Codexdptj", ["Codex에서", "Codexdptj", compose("Codexdptj"), "Codex에서"]],
+    ["dudghkzz", ["영화ㅋㅋ", "dudghkzz", "영화ㅋㅋ"]],
+  ]) {
+    const s = new TypingSession();
+    typeInto(s, keys);
+    const prefix = "오늘 🙂 ";
+    const space = s.press("space", [...prefix].length);
+    assert.equal(space.text, "");
+    assert.equal(space.handled, true);
+    assert.equal(space.commit, words[0] + " ");
+    let document = prefix + space.commit;
+    for (const word of words.slice(1)) {
+      const r = s.press("toggle", [...document].length, document);
+      assert.equal(r.handled, true);
+      assert.equal(r.text, "");
+      document = document.slice(0, -r.remove) + r.commit;
+      assert.equal(document, prefix + word + " ");
+    }
+  }
+});
+
+test("주변 정보가 없거나 글자·커서·포커스가 바뀌면 문서를 건드리지 않음", () => {
+  function afterSpace() {
+    const s = new TypingSession();
+    typeInto(s, "go");
+    assert.equal(s.press("space", 0).commit, "go ");
+    return s;
+  }
+  function unchanged(result) {
+    assert.equal(result.handled, false);
+    assert.equal(result.commit, "");
+    assert.equal(result.remove, undefined);
+  }
+  for (const args of [[], [3, "to "], [4, " go "], [-1, "go "], [3, ""]]) {
+    const s = afterSpace();
+    unchanged(s.press("toggle", ...args));
+    unchanged(s.press("toggle", 3, "go "));
+  }
+  for (const key of ["break", ",", "space", "backspace", "escape"]) {
+    const s = afterSpace();
+    unchanged(s.press(key));
+    unchanged(s.press("toggle", 3, "go "));
+  }
+  const s = afterSpace();
+  s.reset();
+  unchanged(s.press("toggle", 3, "go "));
+  assert.equal(typeInto(s, "go "), "go ");
+  unchanged(s.press("toggle", 3, "go "));
 });
 
 test("같은 키열이면 더 흔한 단어를 선택", () => {

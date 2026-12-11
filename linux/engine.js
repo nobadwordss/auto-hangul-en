@@ -91,7 +91,18 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
     }
 
     press(action) {
-        const result = this.session.press(action);
+        let cursor = -1, before = "";
+        if (!this.terminal && this.hasSurrounding &&
+            ((action === "space" && this.visible) || (action === "toggle" && this.session.previousLength))) {
+            const [text, pos, anchor] = this.get_surrounding_text();
+            if (text && pos === anchor && pos <= text.get_length()) {
+                cursor = pos;
+                if (action === "toggle" && pos >= this.session.previousLength)
+                    before = GLib.utf8_substring(text.get_text(), pos - this.session.previousLength, pos);
+            }
+        }
+        const result = this.session.press(action, cursor, before);
+        if (result.remove) this.delete_surrounding_text(-result.remove, result.remove);
         if (result.commit) {
             if (this.visible) this.show("");
             this.visible = false;
@@ -99,14 +110,13 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         }
         if (this.visible || result.text) this.show(result.text);
         this.visible = Boolean(result.text);
-        this.offer(result.alternative);
+        this.offer(result.hint);
         return result.handled;
     }
 
-    // Below the word, what F2 would turn it into (치명 under claud and back).
     offer(text) {
         if (!text && !this.offered) return;
-        this.update_auxiliary_text(IBus.Text.new_from_string(text ? "F2 " + text : ""), Boolean(text));
+        this.update_auxiliary_text(IBus.Text.new_from_string(text), Boolean(text));
         this.offered = Boolean(text);
     }
 
@@ -119,6 +129,15 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
             this.terminal = !this.terminal;
             this.showMode();
         }
+    }
+
+    vfunc_enable() {
+        this.get_surrounding_text();
+    }
+
+    vfunc_set_capabilities(caps) {
+        this.hasSurrounding = Boolean(caps & IBus.Capabilite.SURROUNDING_TEXT);
+        super.vfunc_set_capabilities(caps);
     }
 
     vfunc_focus_in() {

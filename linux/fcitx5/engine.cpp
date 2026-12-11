@@ -7,6 +7,7 @@
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
+#include <fcitx/surroundingtext.h>
 #include <stdexcept>
 #include <string>
 
@@ -25,11 +26,19 @@ public:
         const KeyStates shortcuts{KeyState::Ctrl, KeyState::Alt, KeyState::Mod3, KeyState::Mod5, KeyState::Super,
                                   KeyState::Super2, KeyState::Hyper2, KeyState::Meta};
         const Key key = event.rawKey();
+        const auto &context = ic_.surroundingText();
+        const auto flags = ic_.capabilityFlags();
+        const bool canReplace = flags.test(CapabilityFlag::SurroundingText) &&
+            !flags.test(CapabilityFlag::Terminal) && context.isValid() && context.cursor() == context.anchor();
         SessionResult result = session_press(session_, key.sym(), key.states().test(KeyState::Shift),
-                                             key.states().testAny(shortcuts));
+                                             key.states().testAny(shortcuts),
+                                             canReplace ? context.text().c_str() : nullptr,
+                                             canReplace ? static_cast<int>(context.cursor()) : -1);
+        if (result.remove)
+            ic_.deleteSurroundingText(-result.remove, result.remove);
         if (*result.commit)
             ic_.commitString(result.commit);
-        show(result.shown, result.alternative);
+        show(result.shown, result.hint);
         if (result.handled)
             event.filterAndAccept();
         session_result_clear(&result);
@@ -56,12 +65,11 @@ public:
     }
 
 private:
-    // alternative: what F2 would turn the word into, shown below it.
-    void show(const std::string &text, const std::string &alternative = "") {
+    void show(const std::string &text, const std::string &hint = "") {
         if (text.empty() && shown_.empty() && offered_.empty())
             return;
         shown_ = text;
-        offered_ = alternative;
+        offered_ = hint;
         Text preedit;
         if (!text.empty()) {
             preedit.append(text, TextFormatFlag::Underline);
@@ -73,8 +81,8 @@ private:
         ic_.inputPanel().setClientPreedit(preedit);
         if (!ic_.capabilityFlags().test(CapabilityFlag::Preedit))
             ic_.inputPanel().setPreedit(preedit);
-        if (!alternative.empty())
-            ic_.inputPanel().setAuxUp(Text("F2 " + alternative));
+        if (!hint.empty())
+            ic_.inputPanel().setAuxUp(Text(hint));
         ic_.updatePreedit();
         ic_.updateUserInterface(UserInterfaceComponent::InputPanel);
     }

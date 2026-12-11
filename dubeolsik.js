@@ -732,24 +732,70 @@ var Dubeolsik = (() => {
   }
 
   function nextOverride(raw, override) {
-    const automatic = candidate(raw).language;
-    if (automatic === "mixed") {
+    const automatic = candidate(raw);
+    if (automatic.language === "mixed") {
       if (!override) return "en";
       return override === "en" ? "ko" : null;
     }
-    return (override || automatic) === "ko" ? "en" : "ko";
+    // Go back to the original chat spelling (영화ㅋㅋ), not a literal
+    // syllable composition that borrows the first ㅋ as a final consonant.
+    if (override === "en" && automatic.language === "ko" && automatic.text !== compose(raw))
+      return null;
+    return (override || automatic.language) === "ko" ? "en" : "ko";
   }
 
-  // One word is composed at a time; every separator commits it.
+  // Only the live preview uses prefixes. In particular, "claud" may still
+  // become "claude", but ending the word here must still give 치명.
+  const englishPrefixes = new Set();
+  for (const word of [...englishWords, ...knownStems]) {
+    if (word.length < 4) continue;
+    for (let n = 2; n < word.length; n++) englishPrefixes.add(word.slice(0, n));
+  }
+
+  function preview(raw, current) {
+    const lower = raw.toLowerCase();
+    if (current.language === "ko" && englishPrefixes.has(lower) &&
+        /^[A-Za-z][a-z]+$/.test(raw) && /^[가-힣]+$/.test(current.text)) {
+      return { text: raw, language: "en" };
+    }
+    // A consonant can be the start of the next syllable (한 → 한ㄱ → 한그).
+    // Keep this limited to keys without an English vowel so that English
+    // words ending in a consonant do not flip to Hangul on the last key.
+    if (current.language === "en" && raw.length >= 3 && /^[a-zQWERTOP]+$/.test(raw) &&
+        !/[aeiouy]/.test(lower) && keyTable[raw.charCodeAt(raw.length - 1)].onset >= 0 &&
+        !ambiguousEnglish.has(lower) && !englishPrefixes.has(lower)) {
+      const korean = compose(raw);
+      if (/^[가-힣]+[ㄱ-ㅎ]?$/.test(korean) && candidate(raw.slice(0, -1)).language === "ko")
+        return { text: korean, language: "ko" };
+    }
+    return current;
+  }
+
   class TypingSession {
     constructor() { this.reset(); }
     reset() {
       this.raw = "";
       this.override = null;
+      this.previous = null;
     }
-    press(key) {
+    // Adapters need only this many characters immediately before the cursor.
+    get previousLength() {
+      return this.previous?.text.length || 0;
+    }
+    // Cursor offsets refer to the application's committed text, excluding preedit.
+    // A missing cursor or a selection disables replacing the previous word.
+    press(key, cursor = -1, before = "") {
       let commit = "";
       let handled = true;
+      const previous = this.previous;
+      this.previous = null;
+      if (key === "toggle" && previous && cursor === previous.start + previous.text.length &&
+          before.endsWith(previous.text)) {
+        const override = nextOverride(previous.raw, previous.override);
+        commit = candidate(previous.raw, override).text + " ";
+        this.previous = { ...previous, text: commit, override };
+        return { commit, handled, text: "", hint: "", remove: previous.text.length };
+      }
       if (/^[a-z]$/i.test(key)) {
         this.raw += key;
       } else if (key === "backspace" && this.raw) {
@@ -757,19 +803,31 @@ var Dubeolsik = (() => {
         if (!this.raw) this.override = null;
       } else if (key === "toggle" && this.raw) {
         this.override = nextOverride(this.raw, this.override);
+      } else if (key === "space" && this.raw && !this.override && cursor >= 0) {
+        const raw = this.raw;
+        commit = candidate(raw).text + " ";
+        this.reset();
+        this.previous = { raw, text: commit, start: cursor, override: null };
       } else {
         handled = Boolean(this.raw) && (key === "boundary" || key === "escape");
         if (this.raw && key !== "escape") commit = candidate(this.raw, this.override).text;
         this.reset();
       }
+
       const current = this.raw ? candidate(this.raw, this.override) : null;
-      // While the word reads as Hangul, what F2 would turn it into, shown
-      // below it so an English spelling stays visible (claud under 치명).
-      const other = current && /[ㄱ-ㅣ가-힣]/.test(current.text) ?
-        candidate(this.raw, nextOverride(this.raw, this.override)).text : "";
-      const alternative = other !== current?.text ? other : "";
-      return { commit, handled, text: current?.text || "", alternative,
-        language: current?.language, forced: Boolean(this.override) };
+      let shown = current;
+      let hint = "";
+      if (current) {
+        if (!this.override) shown = preview(this.raw, current);
+        if (shown !== current) {
+          hint = "Space " + current.text + " · F2 고정";
+        } else if (current.language !== "en") {
+          const other = this.override ? candidate(this.raw, nextOverride(this.raw, this.override)).text : this.raw;
+          if (other !== current.text) hint = "F2 " + other;
+        }
+      }
+      return { commit, handled, text: shown?.text || "",
+        hint, language: shown?.language, forced: Boolean(this.override) };
     }
   }
   return { compose, candidate, nextOverride, TypingSession };

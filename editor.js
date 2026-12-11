@@ -3,6 +3,7 @@
 const editor = document.querySelector("#editor");
 const toggle = document.querySelector("#toggle");
 const mode = document.querySelector("#mode");
+const hint = document.querySelector("#preview");
 const session = new Dubeolsik.TypingSession();
 let anchor = null;
 let preview = "";
@@ -13,6 +14,7 @@ function reset() {
   anchor = null;
   preview = "";
   mode.textContent = "입력 대기";
+  hint.textContent = "";
   toggle.disabled = true;
 }
 
@@ -24,9 +26,12 @@ function atEnd() {
 
 function apply(action) {
   if (!atEnd()) reset();
-  const start = anchor ?? editor.selectionStart;
+  let start = anchor ?? editor.selectionStart;
   const end = anchor === null ? editor.selectionEnd : anchor + preview.length;
-  const result = session.press(action);
+  const before = action === "toggle" && session.previousLength ?
+    editor.value.slice(Math.max(0, start - session.previousLength), start) : "";
+  const result = session.press(action, start, before);
+  if (result.remove) start -= result.remove;
   const insert = result.commit + result.text;
   if (!result.handled && !preview && !insert) {
     reset();
@@ -46,9 +51,9 @@ function apply(action) {
     editing = false;
   }
   const names = { ko: "한글", en: "영문", mixed: "한영 혼용" };
-  mode.textContent = result.language ? names[result.language] + (result.forced ? " · 직접 선택" : " · 자동") +
-    (result.alternative ? " · F2 " + result.alternative : "") : "입력 대기";
-  toggle.disabled = !preview;
+  mode.textContent = result.language ? names[result.language] + (result.forced ? " · 직접 선택" : " · 자동") : "입력 대기";
+  hint.textContent = session.previousLength ? "F2 직전 단어 전환" : result.hint;
+  toggle.disabled = !preview && !session.previousLength;
   return result.handled;
 }
 
