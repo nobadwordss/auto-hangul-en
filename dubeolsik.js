@@ -763,9 +763,10 @@ var Dubeolsik = (() => {
         this.reset();
       }
       const current = this.raw ? candidate(this.raw, this.override) : null;
-      // What F2 would turn the word into, shown below it like a conversion
-      // candidate so the other script stays visible (claud under 치명).
-      const other = current ? candidate(this.raw, nextOverride(this.raw, this.override)).text : "";
+      // While the word reads as Hangul, what F2 would turn it into, shown
+      // below it so an English spelling stays visible (claud under 치명).
+      const other = current && /[ㄱ-ㅣ가-힣]/.test(current.text) ?
+        candidate(this.raw, nextOverride(this.raw, this.override)).text : "";
       const alternative = other !== current?.text ? other : "";
       return { commit, handled, text: current?.text || "", alternative,
         language: current?.language, forced: Boolean(this.override) };

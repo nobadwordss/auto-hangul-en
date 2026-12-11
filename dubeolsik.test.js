@@ -31,7 +31,7 @@ test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
   typeInto(s, "2티");
   const toggled = s.press("toggle");
   assert.equal(toggled.text, "xl");
-  assert.equal(toggled.alternative, "티");
+  assert.equal(toggled.alternative, "");
   assert.deepEqual(s.press("space"), { commit: "xl", handled: false, text: "", alternative: "", language: undefined, forced: false });
   typeInto(s, "학");
   assert.equal(s.press("backspace").text, "하");
@@ -55,10 +55,11 @@ test("같은 자음 두 번과 흔한 초성체는 채팅 자모, F2로 영문",
   for (const raw of ["re", "dr", "ac", "add", "odd", "mm", "rtx"]) assert.equal(candidate(raw).text, raw);
 });
 
-test("입력 중인 단어 아래에 F2로 바뀔 다른 쪽 글자", () => {
+test("한글로 보이는 동안 아래에 F2로 바뀔 글자", () => {
   const steps = word => { const s = new TypingSession(); return Array.from(word, key => s.press(key)); };
   assert.deepEqual(steps("claud").map(r => [r.text, r.alternative]),
-    [["c", "ㅊ"], ["치", "cl"], ["침", "cla"], ["치며", "clau"], ["치명", "claud"]]);
+    [["c", ""], ["치", "cl"], ["침", "cla"], ["치며", "clau"], ["치명", "claud"]]);
+  assert.equal(steps("claude").at(-1).alternative, "");
   assert.deepEqual(steps("gksrmf").at(-1), { commit: "", handled: true, text: "한글", alternative: "gksrmf", language: "ko", forced: false });
 });
 
