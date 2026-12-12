@@ -19,9 +19,11 @@
 
 ## 다운로드
 
-**[v0.1.1 사전 릴리스][release] · x86_64 (amd64)**
+**[v0.1.2 사전 릴리스][release] · x86_64 (amd64)**
 
-배포판과 데스크톱이 만나는 칸에서 **파일 하나**를 선택하세요. [SHA256SUMS][checksums]도 같은 폴더에 저장한 뒤 [체크섬을 확인하세요](#설치).
+배포판과 데스크톱에 맞는 **설치 파일 하나**를 선택하세요. 검증용 파일 세 개도 같은 폴더에 저장한 뒤 [서명을 확인하세요](#설치).
+
+[공개키][key] · [SHA256SUMS][checksums] · [SHA256SUMS.asc][signature]
 
 | 배포판 | [GNOME](#gnome) · IBus | [KDE Plasma](#kde-plasma) · Fcitx 5 |
 | --- | --- | --- |
@@ -42,25 +44,47 @@ echo "$PRETTY_NAME / $XDG_CURRENT_DESKTOP / $(uname -m)"
 
 ## 설치
 
-RPM과 DEB에는 전자 서명이 없습니다. 다운로드한 폴더에서 아래 명령으로 파일을 확인하세요. **선택한 파일 이름 옆에 `OK` 또는 `성공`이 표시된 경우에만** 해당 데스크톱의 설치 단계로 넘어가세요.
+### 설치 전 서명 확인
+
+v0.1.2부터 OpenPGP로 서명합니다. 내려받은 폴더에서 GnuPG로 [공개키][key]의 지문을 확인하세요. **주 키**와 **서명용 하위 키**가 아래 두 개뿐이고 지문이 모두 일치해야 합니다. 처음에는 신뢰할 수 있는 경로로 받은 지문과 대조하세요.
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS
+gpg --show-keys --with-subkey-fingerprint auto-hangul-en.asc
 ```
+
+| 키 | 지문 |
+| --- | --- |
+| 주 키 | `0422 459E D2A8 351C 2D38 095D AABE D867 AAF2 2000` |
+| 서명용 하위 키 | `5642 BD8E 2C00 7F5D A3CE 9FA8 B806 62FE 5DB7 C549` |
+
+다음 명령은 공개키를 임시 키링에 넣고 체크섬 목록의 서명과 다운로드한 패키지를 차례로 검사합니다. **서명 검증이 성공하고 선택한 설치 파일 이름 옆에 `OK` 또는 `성공`이 표시될 때만** 설치를 진행하세요.
+
+```sh
+(
+  set -e
+  keyring=$(mktemp)
+  trap 'rm -f "$keyring"' EXIT
+  gpg --dearmor < auto-hangul-en.asc > "$keyring"
+  gpgv --keyring "$keyring" SHA256SUMS.asc SHA256SUMS
+  sha256sum --check --ignore-missing SHA256SUMS
+)
+```
+
+RPM에는 서명을 내장했습니다. DEB는 [릴리스][release]에서 같은 이름의 `.deb.asc`를 받아 개별 검증할 수도 있습니다. 로컬 DEB를 설치할 때 APT가 이 분리 서명을 자동으로 검사하지 않으므로 위 검증을 먼저 마치세요. [개별 패키지 확인 방법](packaging/README.md#개별-패키지-확인)
 
 ### GNOME
 
 **Fedora 45**
 
 ```sh
-sudo dnf install ./ibus-auto-hangul-en-0.1.1-1.fc45.x86_64.rpm
+sudo dnf install ./ibus-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
 ```
 
 **Ubuntu 24.04 / 26.04 또는 Debian 13** · 아래 명령은 현재 배포판에 맞는 파일명을 선택합니다.
 
 ```sh
 . /etc/os-release
-sudo apt install "./ibus-auto-hangul-en_0.1.1-1${ID}${VERSION_ID}_amd64.deb"
+sudo apt install "./ibus-auto-hangul-en_0.1.2-1${ID}${VERSION_ID}_amd64.deb"
 ```
 
 1. 로그아웃한 뒤 다시 로그인합니다.
@@ -74,14 +98,14 @@ sudo apt install "./ibus-auto-hangul-en_0.1.1-1${ID}${VERSION_ID}_amd64.deb"
 **Fedora 45**
 
 ```sh
-sudo dnf install ./fcitx5-auto-hangul-en-0.1.1-1.fc45.x86_64.rpm fcitx5-configtool fcitx5-qt fcitx5-gtk
+sudo dnf install ./fcitx5-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm fcitx5-configtool fcitx5-qt fcitx5-gtk
 ```
 
 **Ubuntu 24.04 / 26.04 또는 Debian 13** · 아래 명령은 현재 배포판에 맞는 파일명을 선택합니다.
 
 ```sh
 . /etc/os-release
-sudo apt install "./fcitx5-auto-hangul-en_0.1.1-1${ID}${VERSION_ID}_amd64.deb" fcitx5-config-qt
+sudo apt install "./fcitx5-auto-hangul-en_0.1.2-1${ID}${VERSION_ID}_amd64.deb" fcitx5-config-qt
 ```
 
 1. **시스템 설정 → 가상 키보드**에서 **Fcitx 5**를 선택하고 다시 로그인합니다.
@@ -103,7 +127,7 @@ sudo apt install "./fcitx5-auto-hangul-en_0.1.1-1${ID}${VERSION_ID}_amd64.deb" f
 
 데모는 데스크톱판과 같은 한영 판정 코드를 사용합니다. 직접 누른 키에만 적용되며 붙여넣기와 운영체제 입력기의 조합은 브라우저가 처리합니다.
 
-온라인 데모는 `main`의 최신 입력기 코드를 사용합니다. v0.1.1을 오프라인에서 체험하려면 [소스 ZIP][zip]을 풀고 `index.html`을 여세요.
+온라인 데모는 `main`의 최신 입력기 코드를 사용합니다. v0.1.2을 오프라인에서 체험하려면 [소스 ZIP][zip]을 풀고 `index.html`을 여세요.
 
 ## 사용법
 
@@ -283,16 +307,18 @@ bash tests/kde.sh "$stage"
 - **평가 문장**의 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [평가 자료 설명](tests/data/README.md)에 있습니다.
 
 [demo]: https://nobadwordss.github.io/auto-hangul-en/
-[release]: https://github.com/nobadwordss/auto-hangul-en/releases/tag/v0.1.1
-[ibus-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/ibus-auto-hangul-en-0.1.1-1.fc45.x86_64.rpm
-[fcitx-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/fcitx5-auto-hangul-en-0.1.1-1.fc45.x86_64.rpm
-[ibus-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/ibus-auto-hangul-en_0.1.1-1ubuntu24.04_amd64.deb
-[fcitx-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/fcitx5-auto-hangul-en_0.1.1-1ubuntu24.04_amd64.deb
-[ibus-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/ibus-auto-hangul-en_0.1.1-1ubuntu26.04_amd64.deb
-[fcitx-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/fcitx5-auto-hangul-en_0.1.1-1ubuntu26.04_amd64.deb
-[ibus-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/ibus-auto-hangul-en_0.1.1-1debian13_amd64.deb
-[fcitx-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/fcitx5-auto-hangul-en_0.1.1-1debian13_amd64.deb
-[checksums]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/SHA256SUMS
-[srpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.1/auto-hangul-en-0.1.1-1.fc45.src.rpm
-[zip]: https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v0.1.1.zip
+[release]: https://github.com/nobadwordss/auto-hangul-en/releases/tag/v0.1.2
+[ibus-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
+[fcitx-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
+[ibus-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en_0.1.2-1ubuntu24.04_amd64.deb
+[fcitx-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en_0.1.2-1ubuntu24.04_amd64.deb
+[ibus-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en_0.1.2-1ubuntu26.04_amd64.deb
+[fcitx-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en_0.1.2-1ubuntu26.04_amd64.deb
+[ibus-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en_0.1.2-1debian13_amd64.deb
+[fcitx-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en_0.1.2-1debian13_amd64.deb
+[key]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/auto-hangul-en.asc
+[signature]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/SHA256SUMS.asc
+[checksums]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/SHA256SUMS
+[srpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/auto-hangul-en-0.1.2-1.fc45.src.rpm
+[zip]: https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v0.1.2.zip
 [issues]: https://github.com/nobadwordss/auto-hangul-en/issues

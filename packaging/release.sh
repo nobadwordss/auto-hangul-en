@@ -35,7 +35,10 @@ cat >> notes.md <<NOTES
 
 [설치 및 설정 방법]($repo/blob/v$version/README.md#설치) · [SHA256SUMS]($base/SHA256SUMS) · [브라우저 데모](https://nobadwordss.github.io/auto-hangul-en/)
 
-패키지는 서명되지 않았습니다. 체크섬을 확인한 뒤 설치하세요. 소스 RPM은 재빌드용입니다.
+[OpenPGP 공개키]($base/auto-hangul-en.asc) · [체크섬 서명]($base/SHA256SUMS.asc)
+
+주 키 지문은 \`0422 459E D2A8 351C 2D38 095D AABE D867 AAF2 2000\`입니다.
+RPM에는 서명이 내장되어 있고 DEB에는 파일별로 분리 서명(\`.deb.asc\`)을 제공합니다. 설치 전 위 안내에 따라 체크섬 서명과 파일을 확인하세요. 소스 RPM은 재빌드용입니다.
 
 각 배포판의 새 컨테이너에서 설치와 IBus·Fcitx 5 입력을 검사했습니다. 실제 Plasma 데스크톱은 아직 검증하지 못했습니다. SSH 원격 프롬프트나 숨김 상태를 알리지 않는 앱에서는 비밀번호를 입력하기 전에 원문 입력 또는 일반 키보드를 선택하세요.
 NOTES

@@ -53,11 +53,9 @@ jobs:
           path: build/packages/
           if-no-files-found: error
 
-  release:
+  prepare:
     needs: [check, packages]
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,11 +67,75 @@ jobs:
           path: dist
       - name: Verify complete package set and create release notes
         run: bash packaging/release.sh "${{ needs.check.outputs.version }}"
-      - name: Publish a new release only on a version tag push
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name == 'push' && github.ref_type == 'tag'
+        with:
+          name: release-input
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+
+  sign:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-input
+      - name: Prepare signer without credentials
+        run: |
+          docker build -t package-signer - <<'DOCKERFILE'
+          FROM fedora:45
+          RUN dnf -y install --allowerasing rpm-sign gnupg2
+          DOCKERFILE
+      - name: Sign packages in an offline container
+        env:
+          SUBKEY: ${{ secrets.PACKAGE_SIGNING_SUBKEY }}
+        run: |
+          set -eo pipefail
+          test -n "$SUBKEY"
+          printf '%s\n' "$SUBKEY" | env -u SUBKEY docker run --rm -i --network none --tmpfs /tmp \
+            -v "$PWD/packaging:/packaging:ro" -v "$PWD/dist:/dist" -w / \
+            package-signer bash /packaging/sign.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-release
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+
+  release:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-release
+      - name: Verify signatures and hashes again before publishing
+        working-directory: dist
+        run: |
+          cmp ../packaging/auto-hangul-en.asc auto-hangul-en.asc
+          gpg --dearmor < auto-hangul-en.asc > "$RUNNER_TEMP/key.gpg"
+          for file in SHA256SUMS *.deb; do
+            gpgv --keyring "$RUNNER_TEMP/key.gpg" "$file.asc" "$file"
+          done
+          sha256sum --check SHA256SUMS
+      - name: Publish signed release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
             --title "한영 자동 입력기 $GITHUB_REF_NAME · Fedora, Ubuntu, Debian" \
-            --notes-file notes.md dist/*.rpm dist/*.deb dist/SHA256SUMS
+            --notes-file notes.md dist/*.rpm dist/*.deb dist/SHA256SUMS dist/*.asc
