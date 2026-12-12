@@ -17,6 +17,12 @@
   <a href="#문제-해결">문제 해결</a>
 </p>
 
+<p align="center">
+  <a href="https://nobadwordss.github.io/auto-hangul-en/">
+    <img src="assets/demo.webp" width="572" alt="브라우저 데모 녹화. 한영 전환 없이 ‘Claude Code 하고 Codex’와 ‘GitHub에 올려요!’를 입력하고, go 뒤에 공백과 F2를 눌러 ‘해 볼까요?’를 완성합니다.">
+  </a>
+</p>
+
 ## 다운로드
 
 **[v1.0.0 정식 릴리스][release] · x86_64 (amd64)**
