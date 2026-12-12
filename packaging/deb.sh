@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Run from a clean source tree inside a Debian or Ubuntu build container.
 set -euo pipefail
-version=${1:?expected upstream version}
+source "$(dirname "$0")/version.sh"
+release_version "${1:?expected upstream version}"
 out=${2:?expected output directory}
 source /etc/os-release
 arch=$(dpkg --print-architecture)
-revision="$version-1$ID$VERSION_ID"
+revision="$package_version-1$ID$VERSION_ID"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 

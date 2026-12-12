@@ -3,7 +3,7 @@
   <name>org.freedesktop.IBus.AutoHangulEn</name>
   <description>Automatic Hangul and English input</description>
   <exec>/usr/share/auto-hangul-en/engine.js</exec>
-  <version>0.1</version>
+  <version>1.0.0</version>
   <engines>
     <engine>
       <name>auto-hangul-en</name>

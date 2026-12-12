@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version=${1:?expected version}
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+source "$(dirname "$0")/version.sh"
+release_version "${1:?expected version}"
 repo="https://github.com/${GITHUB_REPOSITORY:?}"
 base="$repo/releases/download/v$version"
-rpm="auto-hangul-en-$version-1.fc45"
+rpm="auto-hangul-en-$package_version-1.fc45"
+case "$channel" in
+    stable) kind='정식 릴리스' ;;
+    beta)   kind='베타 버전' ;;
+    rc)     kind='출시 후보' ;;
+esac
 cat > notes.md <<NOTES
-두벌식 한글과 QWERTY 영문을 한/영 전환 없이 입력할 수 있는 Linux용 사전 릴리스입니다.
+한영 자동 입력기 **v$version ${kind}**입니다. 두벌식 한글과 QWERTY 영문을 한/영 키로 전환하지 않고 이어서 입력할 수 있습니다.
+
+- \`Claude Code gkrh Codex\`를 입력하면 **Claude Code 하고 Codex**가 됩니다.
+- 입력 중이나 공백을 한 번 누른 직후 **F2**로 다른 후보를 선택할 수 있습니다.
+- **Shift+Space**로 공백 없이 현재 구간을 확정할 수 있습니다.
+
 **x86_64(amd64)** 환경에서 배포판과 데스크톱에 맞는 파일 하나를 선택하세요.
 
 | 배포판 | GNOME · IBus | KDE Plasma · Fcitx 5 |
@@ -20,7 +30,7 @@ for distro in fedora45 ubuntu24.04 ubuntu26.04 debian13; do
         debian*) name="Debian ${distro#debian}" ;;
     esac
     if [[ $distro != fedora45 ]]; then
-        suffix="auto-hangul-en_${version}-1${distro}_amd64.deb"
+        suffix="auto-hangul-en_${package_version}-1${distro}_amd64.deb"
     fi
     files+=("ibus-$suffix" "fcitx5-$suffix")
     echo "| $name | [IBus](${base}/ibus-$suffix) | [Fcitx 5](${base}/fcitx5-$suffix) |" >> notes.md
@@ -40,5 +50,7 @@ cat >> notes.md <<NOTES
 주 키 지문은 \`0422 459E D2A8 351C 2D38 095D AABE D867 AAF2 2000\`입니다.
 RPM에는 서명이 내장되어 있고 DEB에는 파일별로 분리 서명(\`.deb.asc\`)을 제공합니다. 설치 전 위 안내에 따라 체크섬 서명과 파일을 확인하세요. 소스 RPM은 재빌드용입니다.
 
-각 배포판의 새 컨테이너에서 설치와 IBus·Fcitx 5 입력을 검사했습니다. 실제 Plasma 데스크톱은 아직 검증하지 못했습니다. SSH 원격 프롬프트나 숨김 상태를 알리지 않는 앱에서는 비밀번호를 입력하기 전에 원문 입력 또는 일반 키보드를 선택하세요.
+각 배포판의 새 컨테이너에서 설치와 IBus·Fcitx 5 입력을 검사했습니다. KDE Plasma는 가상 Wayland 세션에서 확인했습니다. [데스크톱 검증 범위]($repo/blob/v$version/README.md#검증-범위)
+
+SSH 원격 프롬프트나 숨김 상태를 알리지 않는 앱에서는 비밀번호를 입력하기 전에 원문 입력 또는 일반 키보드를 선택하세요.
 NOTES

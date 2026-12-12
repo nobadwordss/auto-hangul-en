@@ -19,7 +19,7 @@
 
 ## 다운로드
 
-**[v0.1.2 사전 릴리스][release] · x86_64 (amd64)**
+**[v1.0.0 정식 릴리스][release] · x86_64 (amd64)**
 
 배포판과 데스크톱에 맞는 **설치 파일 하나**를 선택하세요. 검증용 파일 세 개도 같은 폴더에 저장한 뒤 [서명을 확인하세요](#설치).
 
@@ -40,7 +40,7 @@ echo "$PRETTY_NAME / $XDG_CURRENT_DESKTOP / $(uname -m)"
 ```
 
 > [!NOTE]
-> GNOME Wayland와 X11에서 GTK 3·4 입력을 확인했습니다. KDE판은 격리된 KWin과 Fcitx 5 환경에서 검사했으며 실제 Plasma 데스크톱에서는 아직 검증하지 못했습니다. [검증 범위 보기](#검증-범위)
+> GNOME Wayland와 X11에서 GTK 3·4 입력을 확인했습니다. KDE판은 가상 Wayland 세션에서 KWin과 Plasma Shell을 함께 실행해 검사했습니다. [검증 범위 보기](#검증-범위)
 
 ## 설치
 
@@ -77,14 +77,14 @@ RPM에는 서명을 내장했습니다. DEB는 [릴리스][release]에서 같은
 **Fedora 45**
 
 ```sh
-sudo dnf install ./ibus-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
+sudo dnf install ./ibus-auto-hangul-en-1.0.0-1.fc45.x86_64.rpm
 ```
 
 **Ubuntu 24.04 / 26.04 또는 Debian 13** · 아래 명령은 현재 배포판에 맞는 파일명을 선택합니다.
 
 ```sh
 . /etc/os-release
-sudo apt install "./ibus-auto-hangul-en_0.1.2-1${ID}${VERSION_ID}_amd64.deb"
+sudo apt install "./ibus-auto-hangul-en_1.0.0-1${ID}${VERSION_ID}_amd64.deb"
 ```
 
 1. 로그아웃한 뒤 다시 로그인합니다.
@@ -98,14 +98,14 @@ sudo apt install "./ibus-auto-hangul-en_0.1.2-1${ID}${VERSION_ID}_amd64.deb"
 **Fedora 45**
 
 ```sh
-sudo dnf install ./fcitx5-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm fcitx5-configtool fcitx5-qt fcitx5-gtk
+sudo dnf install ./fcitx5-auto-hangul-en-1.0.0-1.fc45.x86_64.rpm fcitx5-configtool fcitx5-qt fcitx5-gtk
 ```
 
 **Ubuntu 24.04 / 26.04 또는 Debian 13** · 아래 명령은 현재 배포판에 맞는 파일명을 선택합니다.
 
 ```sh
 . /etc/os-release
-sudo apt install "./fcitx5-auto-hangul-en_0.1.2-1${ID}${VERSION_ID}_amd64.deb" fcitx5-config-qt
+sudo apt install "./fcitx5-auto-hangul-en_1.0.0-1${ID}${VERSION_ID}_amd64.deb" fcitx5-config-qt
 ```
 
 1. **시스템 설정 → 가상 키보드**에서 **Fcitx 5**를 선택하고 다시 로그인합니다.
@@ -127,7 +127,7 @@ sudo apt install "./fcitx5-auto-hangul-en_0.1.2-1${ID}${VERSION_ID}_amd64.deb" f
 
 데모는 데스크톱판과 같은 한영 판정 코드를 사용합니다. 직접 누른 키에만 적용되며 붙여넣기와 운영체제 입력기의 조합은 브라우저가 처리합니다.
 
-온라인 데모는 `main`의 최신 입력기 코드를 사용합니다. v0.1.2을 오프라인에서 체험하려면 [소스 ZIP][zip]을 풀고 `index.html`을 여세요.
+온라인 데모는 `main`의 최신 입력기 코드를 사용합니다. 정식 버전을 오프라인에서 체험하려면 [소스 ZIP][zip]을 풀고 `index.html`을 여세요.
 
 ## 사용법
 
@@ -268,7 +268,9 @@ sudo make install-fcitx5
 
 각 배포판의 새 컨테이너에 패키지를 설치한 뒤 독립된 D-Bus 세션에서 IBus의 한영 혼용 입력과 Fcitx 5의 문맥 판정, Shift 보정, F2 교정을 검사합니다.
 
-데스크톱 통합 시험에서는 GNOME Wayland와 X11의 GTK 3·4 입력란에서 한영 혼용과 F2 교정을 확인했습니다. KDE 통합 시험은 격리된 KWin 6.8과 Fcitx 5.1.23 환경에서 진행했습니다.
+GNOME Wayland와 X11의 GTK 3·4 입력란에서 한영 혼용과 F2 교정을 확인했습니다.
+
+KDE판은 Fedora 45의 가상 Wayland 세션에서 KWin 6.8.4, Plasma Shell 6.8.4, Fcitx 5.1.25로 검사했습니다. Qt 6, GTK 3·4, Konsole과 GTK 터미널에서 Wayland 방식과 Fcitx 모듈 방식을 모두 확인했습니다. 실제 PC에서 Plasma에 로그인해 사용하는 환경은 아직 검증하지 못했습니다.
 
 <details>
 <summary><strong>자동 테스트 실행하기</strong></summary>
@@ -284,7 +286,7 @@ node tests/accuracy.js
 | --- | --- |
 | `bash tests/desktop.sh` | 격리된 X11에서 GTK 3·4 입력란 검사. 선택한 엔진의 빌드 도구, IBus, Xvfb, xvfb-run, xdotool, YAD, Zenity, dbus-run-session 필요 |
 | `bash tests/wayland.sh` | 별도의 GNOME Shell에서 입력, 포커스 이동, 비밀번호, 터미널과 단축키 검사. [실행 방법](docs/accuracy.ko.md#wayland) |
-| `bash tests/kde.sh` | 격리된 KWin에서 Qt 6, GTK 3·4, Konsole과 GTK 터미널 검사. KWin, Fcitx 5, Konsole, libei, python3-pyqt6, python3-gobject, vte291-gtk4, YAD, Zenity 필요 |
+| `bash tests/kde.sh` | 격리된 KWin에서 Qt 6, GTK 3·4, Konsole과 GTK 터미널 검사. KWin, Fcitx 5, Konsole, libei, python3-pyqt6, python3-gobject, gobject-introspection, vte291-gtk4, YAD, Zenity 필요 |
 
 시스템에 설치하지 않고 KDE판을 검사하려면 임시 폴더를 지정합니다.
 
@@ -307,18 +309,18 @@ bash tests/kde.sh "$stage"
 - **평가 문장**의 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [평가 자료 설명](tests/data/README.md)에 있습니다.
 
 [demo]: https://nobadwordss.github.io/auto-hangul-en/
-[release]: https://github.com/nobadwordss/auto-hangul-en/releases/tag/v0.1.2
-[ibus-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
-[fcitx-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
-[ibus-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en_0.1.2-1ubuntu24.04_amd64.deb
-[fcitx-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en_0.1.2-1ubuntu24.04_amd64.deb
-[ibus-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en_0.1.2-1ubuntu26.04_amd64.deb
-[fcitx-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en_0.1.2-1ubuntu26.04_amd64.deb
-[ibus-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/ibus-auto-hangul-en_0.1.2-1debian13_amd64.deb
-[fcitx-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/fcitx5-auto-hangul-en_0.1.2-1debian13_amd64.deb
-[key]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/auto-hangul-en.asc
-[signature]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/SHA256SUMS.asc
-[checksums]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/SHA256SUMS
-[srpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.2/auto-hangul-en-0.1.2-1.fc45.src.rpm
-[zip]: https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v0.1.2.zip
+[release]: https://github.com/nobadwordss/auto-hangul-en/releases/tag/v1.0.0
+[ibus-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/ibus-auto-hangul-en-1.0.0-1.fc45.x86_64.rpm
+[fcitx-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/fcitx5-auto-hangul-en-1.0.0-1.fc45.x86_64.rpm
+[ibus-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/ibus-auto-hangul-en_1.0.0-1ubuntu24.04_amd64.deb
+[fcitx-ubuntu24.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/fcitx5-auto-hangul-en_1.0.0-1ubuntu24.04_amd64.deb
+[ibus-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/ibus-auto-hangul-en_1.0.0-1ubuntu26.04_amd64.deb
+[fcitx-ubuntu26.04]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/fcitx5-auto-hangul-en_1.0.0-1ubuntu26.04_amd64.deb
+[ibus-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/ibus-auto-hangul-en_1.0.0-1debian13_amd64.deb
+[fcitx-debian13]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/fcitx5-auto-hangul-en_1.0.0-1debian13_amd64.deb
+[key]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/auto-hangul-en.asc
+[signature]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/SHA256SUMS.asc
+[checksums]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/SHA256SUMS
+[srpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.0/auto-hangul-en-1.0.0-1.fc45.src.rpm
+[zip]: https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.0.0.zip
 [issues]: https://github.com/nobadwordss/auto-hangul-en/issues

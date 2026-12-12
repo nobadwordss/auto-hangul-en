@@ -23,9 +23,11 @@ jobs:
           if [[ $GITHUB_REF_TYPE == tag ]]; then
             version=${GITHUB_REF_NAME#v}
           fi
-          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          source packaging/version.sh
+          release_version "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: |
+          bash tests/release.sh
           node --test dubeolsik.test.js
           node tests/accuracy.js
 
@@ -136,6 +138,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+          source packaging/version.sh
+          release_version "${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${release_flags[@]}" \
             --title "한영 자동 입력기 $GITHUB_REF_NAME · Fedora, Ubuntu, Debian" \
             --notes-file notes.md dist/*.rpm dist/*.deb dist/SHA256SUMS dist/*.asc

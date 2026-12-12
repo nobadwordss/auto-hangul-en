@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Container entry point. /source.tar.gz is a git archive with a versioned prefix.
 set -euo pipefail
-version=${1:?expected version}
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+source "$(dirname "$0")/version.sh"
+release_version "${1:?expected version}"
 source /etc/os-release
 export DEBIAN_FRONTEND=noninteractive
 case "$ID" in
@@ -12,9 +12,12 @@ case "$ID" in
         top=$(mktemp -d)
         mkdir "$top/SOURCES"
         cp /source.tar.gz "$top/SOURCES/auto-hangul-en-$version.tar.gz"
-        sed "s/^Version:.*/Version:        $version/" packaging/auto-hangul-en.spec > "$top/auto-hangul-en.spec"
+        sed -e "s/^Version:.*/Version:        $package_version/" \
+            -e "/^Source0:/s/%{version}/$version/g" \
+            -e "s/^%autosetup$/%autosetup -n %{name}-$version/" \
+            packaging/auto-hangul-en.spec > "$top/auto-hangul-en.spec"
         rpmbuild -ba --define "_topdir $top" "$top/auto-hangul-en.spec"
-        cp "$top"/RPMS/x86_64/{ibus,fcitx5}-auto-hangul-en-"$version"-*.rpm "$top"/SRPMS/*.src.rpm /out/
+        cp "$top"/RPMS/x86_64/{ibus,fcitx5}-auto-hangul-en-"$package_version"-*.rpm "$top"/SRPMS/*.src.rpm /out/
         ;;
     ubuntu|debian)
         apt-get update -qq

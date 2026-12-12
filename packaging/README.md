@@ -20,8 +20,16 @@ bash packaging/container.sh debian:13 "$version"
 
 ## 새 버전 공개하기
 
-1. [RPM spec](auto-hangul-en.spec)의 버전과 변경 기록, [README](../README.md)의 다운로드 링크와 설치 파일명을 새 버전에 맞춰 커밋합니다.
-2. 공개할 커밋에서 `v숫자.숫자.숫자` 태그를 만들어 원격 저장소에 푸시합니다. 아래 예시에서는 spec에서 버전을 읽습니다.
+| 태그 예시 | GitHub Releases | RPM·DEB 버전 |
+| --- | --- | --- |
+| `v1.0.0` | 정식 릴리스로 공개하고 **Latest**로 지정 | `1.0.0` |
+| `v1.1.0-beta.1` | 베타 버전으로 공개하고 기존 Latest 유지 | `1.1.0~beta.1` |
+| `v1.1.0-rc.1` | 출시 후보로 공개하고 기존 Latest 유지 | `1.1.0~rc.1` |
+
+[버전 처리 코드](version.sh)는 위 세 가지 형식만 허용합니다. 패키지에서는 같은 버전의 베타, 출시 후보, 정식판 순으로 업그레이드할 수 있도록 `~`를 씁니다. `bash tests/release.sh`로 공개 유형과 다운로드 파일명을 확인할 수 있습니다.
+
+1. [RPM spec](auto-hangul-en.spec)의 버전과 변경 기록, [IBus](../linux/auto-hangul-en.xml)와 [Fcitx 5](../linux/fcitx5/addon.conf)의 버전, [README](../README.md)의 다운로드 링크와 설치 파일명을 새 버전에 맞춰 커밋합니다.
+2. 정식 출시할 커밋에서 아래 명령으로 버전 태그를 푸시합니다. 사전 테스트용 태그에는 `-beta.1` 또는 `-rc.1`과 같은 접미사를 붙입니다.
 
 ```sh
 version=$(awk '/^Version:/ {print $2}' packaging/auto-hangul-en.spec)
@@ -29,7 +37,7 @@ git tag -a "v$version" -m "한영 자동 입력기 v$version"
 git push origin "refs/tags/v$version"
 ```
 
-3. Actions에서 네 배포판의 결과를 확인합니다. 태그 푸시가 발생하면 해당 커밋과 태그의 버전으로 다시 빌드합니다. 입력기 단위 테스트, 정확도 회귀 검사, 네 배포판의 설치·입력 검사와 [파일 목록 검증](release.sh)을 모두 통과해야 GitHub Releases에 **사전 릴리스**가 공개됩니다.
+3. Actions에서 네 배포판의 결과를 확인합니다. 태그 푸시가 발생하면 해당 커밋과 태그의 버전으로 다시 빌드합니다. 입력기 단위 테스트, 정확도 회귀 검사, 네 배포판의 설치·입력 검사와 [파일 목록 검증](release.sh)을 모두 통과해야 태그에 해당하는 유형으로 GitHub Releases에 공개됩니다.
 
 설치 파일 8개와 소스 RPM에 서명한 뒤 체크섬 목록을 다시 만들고 목록에도 서명합니다. GitHub Releases에는 패키지 9개, DEB 분리 서명 6개, 공개키, `SHA256SUMS`, `SHA256SUMS.asc`가 올라갑니다. Actions의 중간 빌드 파일은 서명 전 파일일 수 있습니다. 설치할 때는 [공개 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases)를 사용하세요.
 
@@ -47,7 +55,7 @@ git push origin "refs/tags/v$version"
   db=$(mktemp -d)
   trap 'rm -rf -- "$db"' EXIT
   rpmkeys --dbpath "$db" --import auto-hangul-en.asc
-  rpmkeys --dbpath "$db" --define '_pkgverify_level all' --checksig --verbose ibus-auto-hangul-en-0.1.2-1.fc45.x86_64.rpm
+  rpmkeys --dbpath "$db" --define '_pkgverify_level all' --checksig --verbose ibus-auto-hangul-en-1.0.0-1.fc45.x86_64.rpm
 )
 ```
 
@@ -56,7 +64,7 @@ git push origin "refs/tags/v$version"
 ```sh
 (
   set -e
-  file=ibus-auto-hangul-en_0.1.2-1ubuntu24.04_amd64.deb
+  file=ibus-auto-hangul-en_1.0.0-1ubuntu24.04_amd64.deb
   keyring=$(mktemp)
   trap 'rm -f "$keyring"' EXIT
   gpg --dearmor < auto-hangul-en.asc > "$keyring"

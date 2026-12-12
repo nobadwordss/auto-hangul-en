@@ -2,8 +2,8 @@
 # Build the committed tree, then test the packages in a second, clean container.
 set -euo pipefail
 image=${1:?expected container image}
-version=${2:?expected version}
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+source "$(dirname "$0")/version.sh"
+release_version "${2:?expected version}"
 runtime=${CONTAINER_ENGINE:-docker}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
