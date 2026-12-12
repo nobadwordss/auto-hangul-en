@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kime automatic Hangul input test
+Name[ko]=Kime 한영 자동 입력 테스트
+Comment=Try automatic Korean and English input in a new window
+Comment[ko]=새 창에서 한영 자동 입력을 확인합니다
+Icon=input-keyboard
+Exec=kime-auto-hangul-en --test
+Terminal=false
+Categories=Utility;Accessibility;

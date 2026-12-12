@@ -1,5 +1,5 @@
 Name:           auto-hangul-en
-Version:        1.0.1
+Version:        1.0.2
 Release:        1%{?dist}
 Summary:        Automatic Hangul and English input method
 # Code: MIT. Generated word tables in dubeolsik.js: CC-BY-SA-4.0 (see README.md).
@@ -7,6 +7,13 @@ License:        MIT AND CC-BY-SA-4.0
 URL:            https://github.com/nobadwordss/auto-hangul-en
 Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 
+Source1:        kime-3.2.0.tar.gz
+BuildRequires:  cargo
+BuildRequires:  rust
+BuildRequires:  gtk3-devel
+BuildRequires:  gtk4-devel
+BuildRequires:  qt6-qtbase-private-devel
+BuildRequires:  qt6-qtbase-devel
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
 BuildRequires:  make
@@ -35,17 +42,37 @@ Requires:       fcitx5
 Fcitx 5 input method for KDE Plasma. Add "한영 자동 입력기" in the Fcitx
 configuration.
 
+%package -n kime-%{name}
+Summary:        Per-application Kime input modules for GTK 3, GTK 4 and Qt 6
+License:        GPL-3.0-or-later AND CC-BY-SA-4.0 AND MIT
+Requires:       zenity >= 4
+
+%description -n kime-%{name}
+Start kime-auto-hangul-en to test input, or pass gtk3, gtk4 or qt6 and
+an application. Installed Kime modules and login settings are unchanged.
+
 %prep
-%autosetup
+%autosetup -a 1
 
 %build
 %set_build_flags
 %make_build build/libautohangul.so
+mkdir kime-engine
+(cd kime-3.2.0 && bash ../packaging/kime/engine.sh ../kime-engine)
 
 %install
 %set_build_flags
 %make_install INSTALL_STRIP= install-light
 %make_install INSTALL_STRIP= install-fcitx5 FCITX5_LIBDIR=%{_libdir}/fcitx5
+
+bash packaging/kime/install.sh "%{buildroot}" kime-3.2.0 kime-engine
+
+%files -n kime-%{name}
+%{_bindir}/kime-%{name}
+%{_libexecdir}/kime-%{name}
+%{_datadir}/applications/kime-%{name}.desktop
+%{_docdir}/kime-%{name}
+%license kime-3.2.0/LICENSE kime-3.2.0/NOTICE.md kime-3.2.0/THIRD-PARTY
 
 %files -n ibus-%{name}
 %license LICENSE
@@ -61,6 +88,9 @@ configuration.
 %{_datadir}/fcitx5/inputmethod/%{name}.conf
 
 %changelog
+* Sat Dec 12 2026 nobadwordss - 1.0.2-1
+- Package isolated Kime modules for GTK 3, GTK 4 and Qt 6
+
 * Sat Dec 12 2026 nobadwordss - 1.0.1-1
 - Clear Fcitx 5 preedit and correction history before sensitive input
 - Improve mixed words and chat jamo, add Shift+F2 for alternate boundaries

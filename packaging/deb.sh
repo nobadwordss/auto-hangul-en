@@ -23,6 +23,12 @@ export CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
     cc $CPPFLAGS $CFLAGS -Os -D_GNU_SOURCE -fPIC -c quickjs.c libregexp.c libunicode.c dtoa.c
     ar rcs libqjs.a quickjs.o libregexp.o libunicode.o dtoa.o
 )
+# Build the Kime modules before setting the separate QuickJS flags for IBus/Fcitx.
+mkdir "$work/kime-engine"
+cp /kime/{kime_engine.h,kime_engine.hpp,libkime_engine.a} "$work/kime-engine/"
+tar -xzf /kime/kime-3.2.0.tar.gz -C "$work"
+export CXXFLAGS
+bash packaging/kime/install.sh "$work/kime" "$work/kime-3.2.0" "$work/kime-engine"
 export CPPFLAGS="$CPPFLAGS -I$work"
 export QJS_LIBS="$work/libqjs.a -Wl,--exclude-libs,libqjs.a -lm -ldl -pthread"
 make -B install-light DESTDIR="$work/ibus"
@@ -31,20 +37,27 @@ make -B install-fcitx5 DESTDIR="$work/fcitx5"
 # Generate shared library dependencies from the actual binaries in this suite.
 mkdir -p "$work/debian" "$out"
 echo 'Source: auto-hangul-en' > "$work/debian/control"
-for engine in ibus fcitx5; do
+for engine in ibus fcitx5 kime; do
     pkg="$engine-auto-hangul-en"
     root="$work/$engine"
-    binary="$root/usr/libexec/auto-hangul-en"
-    if [[ $engine == fcitx5 ]]; then
-        binary="$root$(pkg-config --variable=libdir Fcitx5Core)/fcitx5/libautohangul.so"
-    fi
     mkdir -p "$root/DEBIAN"
-    deps=$(cd "$work" && dpkg-shlibdeps -O "$binary")
+    extra="$engine"
+    if [[ $engine == kime ]]; then
+        extra="zenity (>= 4)"
+        binaries=("$root"/usr/libexec/kime-auto-hangul-en/{gtk3,gtk4,qt6/platforminputcontexts}/*.so)
+        strip --strip-unneeded "${binaries[@]}"
+    else
+        binaries=("$root/usr/libexec/auto-hangul-en")
+        if [[ $engine == fcitx5 ]]; then
+            binaries=("$root$(pkg-config --variable=libdir Fcitx5Core)/fcitx5/libautohangul.so")
+        fi
+        doc="$root/usr/share/doc/$pkg"
+        mkdir -p "$doc"
+        install -m644 README.md "$doc/"
+        { cat LICENSE; printf '\nQuickJS-NG 0.18.0 (https://github.com/quickjs-ng/quickjs)\n'; cat "$work/LICENSE"; } > "$doc/copyright"
+    fi
+    deps=$(cd "$work" && dpkg-shlibdeps -O "${binaries[@]}")
     [[ $deps == shlibs:Depends=* ]]
-    doc="$root/usr/share/doc/$pkg"
-    mkdir -p "$doc"
-    install -m644 README.md "$doc/"
-    { cat LICENSE; printf '\nQuickJS-NG 0.18.0 (https://github.com/quickjs-ng/quickjs)\n'; cat "$work/LICENSE"; } > "$doc/copyright"
     cat > "$root/DEBIAN/control" <<CONTROL
 Package: $pkg
 Version: $revision
@@ -53,7 +66,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: nobadwordss <nobadwordss@users.noreply.github.com>
 Homepage: https://github.com/nobadwordss/auto-hangul-en
-Depends: $engine, ${deps#shlibs:Depends=}
+Depends: $extra, ${deps#shlibs:Depends=}
 Description: Automatic Dubeolsik Hangul and English input for $engine
  Type Korean and English without switching layouts. Press F2 to correct a word.
 CONTROL

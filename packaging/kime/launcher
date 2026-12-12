@@ -1,0 +1,24 @@
+#!/usr/bin/bash
+set -eu
+root=/usr/libexec/kime-auto-hangul-en
+case ${1:-} in
+    ''|--test)
+        # Desktop launches must never send the contents of the field to a log.
+        export GTK_IM_MODULE=kime-auto KIME_AUTO_HANGUL_EN=1
+        export GIO_EXTRA_MODULES="$root/gtk4${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
+        exec zenity --entry --title="Kime 한영 자동 입력 테스트" \
+            --text="gksrmf hello를 직접 치고 공백을 누르세요. 한글 hello가 나오면 성공입니다." >/dev/null ;;
+    3|gtk3) export GTK_IM_MODULE=kime-auto GTK_IM_MODULE_FILE="$root/gtk3.cache" ;;
+    4|gtk4) export GTK_IM_MODULE=kime-auto GIO_EXTRA_MODULES="$root/gtk4${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}" ;;
+    qt6)
+        unset QT_IM_MODULES
+        export QT_IM_MODULE=kime-auto QT_PLUGIN_PATH="$root/qt6${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" ;;
+    -h|--help)
+        echo 'Usage: kime-auto-hangul-en [--test | {gtk3|gtk4|qt6} APPLICATION [ARGS...]]'
+        exit 0 ;;
+    *) echo 'Choose gtk3, gtk4 or qt6. See kime-auto-hangul-en --help.' >&2; exit 2 ;;
+esac
+shift
+if (( $# == 0 )); then echo 'Specify an application to launch.' >&2; exit 2; fi
+export KIME_AUTO_HANGUL_EN=1
+exec -- "$@"

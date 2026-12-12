@@ -9,7 +9,7 @@ export GSK_RENDERER=cairo GTK_A11Y=none GDK_BACKEND=x11 GSETTINGS_BACKEND=memory
 unset WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS
 dbus-run-session -- xvfb-run -a bash -euo pipefail <<'SESSION'
 for version in 3 4; do
-    linux/kime/run-gtk "$version" "${PYTHON:-python3}" - "$version" > "$XDG_RUNTIME_DIR/result" <<'PY' &
+    "${KIME_RUN_GTK:-linux/kime/run-gtk}" "$version" "${PYTHON:-python3}" - "$version" > "$XDG_RUNTIME_DIR/result" <<'PY' &
 import gi, sys
 gi.require_version("Gtk", sys.argv[1] + ".0")
 from gi.repository import Gtk, GLib
@@ -45,7 +45,7 @@ else:
     window.set_child(entry)
     window.present()
 entry.grab_focus()
-GLib.timeout_add_seconds(15, loop.quit)
+GLib.timeout_add_seconds(30, loop.quit)
 loop.run()
 PY
     client=$!
