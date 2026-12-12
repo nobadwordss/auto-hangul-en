@@ -16,7 +16,7 @@ function typeInto(session, text) {
   return output;
 }
 
-test("공백과 문장 부호로 어절을 나누고 앞뒤 단어는 판정에 쓰지 않음", () => {
+test("공백과 문장 부호로 어절을 나누고 크기 표기와 티는 기존 판정 유지", () => {
   for (const text of ["흰색 티 구입", "사이즈는 티", "보통 티 잘 안나요", "183/76 티", "m사이즈를 주문"]) {
     const s = new TypingSession();
     assert.equal(typeInto(s, text) + s.press("break").commit, text);
@@ -24,6 +24,59 @@ test("공백과 문장 부호로 어절을 나누고 앞뒤 단어는 판정에 
   const s = new TypingSession();
   assert.equal(typeInto(s, "티 "), "티 ");
   assert.equal(s.press("escape").handled, false);
+});
+
+test("현재 입력란의 이전 어절만으로 모호한 한글, 채팅과 영문을 선택", () => {
+  for (const [input, expected] of [
+    ["이건 so 거야", "이건 내 거야"], ["오늘은 그만 go", "오늘은 그만 해"],
+    ["안녕 z", "안녕 ㅋ"], ["안녕 b", "안녕 ㅠ"], ["This is al", "This is al"],
+    ["This is so", "This is so"], ["go so al", "go so al"],
+    ["한글 go", "한글 go"], ["내", "so"], ["미", "미"],
+  ]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, input) + s.press("break").commit, expected);
+  }
+  const s = new TypingSession();
+  typeInto(s, "우리 같이 go");
+  assert.equal(s.press("backspace").text, "g");
+  assert.equal(s.press("o").hint, "Space 해 · F2 고정");
+  assert.equal(s.press("toggle").text, "go");
+  assert.equal(s.press("break").commit, "go");
+});
+
+test("숫자·단위·영문 약어와 기술 용어를 보호하고 구분 기호에서 문맥 초기화", () => {
+  for (const text of [
+    "길이는 mm 단위", "옵션 b 선택", "비타민 b 섭취", "오늘은 go 언어를 배워요",
+    "여기서 so 대신 therefore", "지금은 vi 사용 중", "설명은 영어로 go home",
+    "32gb 32 gb 24fps 8cc 5th 1st 2nd 3rd", "2025년 3월 7일", "이건. so",
+  ]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+  for (const key of ["break", "escape", "backspace", "boundary", "reset"]) {
+    const s = new TypingSession();
+    typeInto(s, "이건 ");
+    if (key === "reset") s.reset();
+    else s.press(key);
+    assert.equal(typeInto(s, "so "), "so ");
+  }
+});
+
+test("공백 직후 F2가 문맥 후보를 전환하고 다음 어절에는 교정 결과만 반영", () => {
+  const s = new TypingSession();
+  typeInto(s, "이건 so");
+  assert.equal(s.press("space", 3).commit, "내 ");
+  const en = s.press("toggle", 5, "이건 내 ");
+  assert.equal(en.remove, 2);
+  assert.equal(en.commit, "so ");
+  assert.equal(s.press("toggle", 6, "이건 so ").commit, "내 ");
+  assert.equal(s.press("toggle", 5, "이건 내 ").commit, "so ");
+  assert.equal(typeInto(s, "go "), "go ");
+  typeInto(s, "영어 공부 시작 오늘 다시 같이 그만 ");
+  assert.equal(s.history.length, 5);
+  assert.equal(typeInto(s, "go "), "해 ");
+  s.reset();
+  assert.equal(typeInto(s, "go "), "go ");
 });
 
 test("F2 교정, 백스페이스, 취소와 공백 없는 확정", () => {
@@ -55,8 +108,51 @@ test("같은 자음 두 번과 흔한 초성체는 채팅 자모, F2로 영문",
   for (const raw of ["re", "dr", "ac", "add", "odd", "mm", "rtx"]) assert.equal(candidate(raw).text, raw);
 });
 
+test("소문자 zi만 캬로 확정하고, 입력 중에는 zip의 철자를 유지", () => {
+  const s = new TypingSession();
+  assert.equal(s.press("z").text, "z");
+  const zi = s.press("i");
+  assert.equal(zi.text, "zi");
+  assert.equal(zi.hint, "Space 캬 · F2 고정");
+  assert.equal(s.press("p").text, "zip");
+  assert.equal(s.press("backspace").hint, zi.hint);
+  assert.equal(s.press("toggle").text, "zi");
+  assert.equal(s.press("break").commit, "zi");
+  assert.equal(typeInto(s, "zi! zi vi Zi ZI zip zinc vim video zizz "), "캬! 캬 vi Zi ZI zip zinc vim video 캬ㅋㅋ ");
+});
+
+test("반복 자모 뒤의 초성부터 한글을 유지하고 받침을 빌리지 않음", () => {
+  for (const word of ["ㅋㅋ안녕", "아ㅋㅋ맞네", "진짜ㅋㅋ웃겨", "ㅠㅠ맞아", "ㅜㅜ힘내", "오ㅎㅎ그래",
+    "ㅎㅎ하하", "좋아ㅎㅎ하하", "ㅋㅋㅋ오늘은ㅎㅎ뭐해", "아ㅋㅋ왜", "너무ㅋㅋㅋ좋다"]) {
+    const s = new TypingSession();
+    const raw = keysOf(word);
+    const start = raw.search(/zz|gg|bb|nn/) + 1;
+    for (const [i, key] of [...raw].entries()) {
+      const r = s.press(key);
+      if (i >= start) assert.equal(r.language, "ko", word + " at " + r.text);
+    }
+    assert.equal(s.press("toggle").text, raw);
+    assert.equal(s.press("toggle").text, word);
+    assert.equal(s.press("break").commit, word);
+  }
+  const s = new TypingSession();
+  typeInto(s, "아ㅋㅋ");
+  assert.equal(s.press("a").text, "아ㅋㅋㅁ");
+  assert.equal(s.press("k").text, "아ㅋㅋ마");
+  assert.equal(s.press("backspace").text, "아ㅋㅋㅁ");
+  assert.equal(s.press("backspace").text, "아ㅋㅋ");
+});
+
+test("영단어 안의 반복 철자와 약어 뒤 조사는 채팅 표현으로 바꾸지 않음", () => {
+  for (const word of ["tunnel", "tunneler", "funnel", "gonna", "eggplant", "pizza", "jazzman",
+    "fizzbuzz", "bbc", "bbq", "bb에서", "BB크림"]) {
+    assert.equal(candidate(keysOf(word)).text, word);
+  }
+});
+
 test("영어 철자는 유지하되 접두사에서 끝나면 기존 한글 판정을 확정", () => {
-  for (const word of ["claude", "Claude", "world", "work", "hello"]) {
+  for (const word of ["claude", "Claude", "world", "work", "hello", "github", "GitHub", "chrome",
+    "Chrome", "visual", "virtual", "visit", "vision", "virus", "dogged"]) {
     const session = new TypingSession();
     let prefix = "";
     for (const key of word) {
@@ -78,6 +174,17 @@ test("영어 철자는 유지하되 접두사에서 끝나면 기존 한글 판�
   assert.equal(s.press("break").commit, "cl");
 });
 
+test("표시만 영문으로 유지한 접두사에서 공백과 F2의 결과를 구분", () => {
+  for (const raw of ["ch", "chr", "gith", "visu"]) {
+    const s = new TypingSession();
+    typeInto(s, raw);
+    assert.equal(s.press("space", 0).commit, compose(raw) + " ");
+    typeInto(s, raw);
+    assert.equal(s.press("toggle").text, raw);
+    assert.equal(s.press("break").commit, raw);
+  }
+});
+
 test("한글의 다음 초성을 입력할 때 영문으로 돌아가지 않고 철자와 확정 후보를 안내", () => {
   const steps = word => { const s = new TypingSession(); return Array.from(word, key => s.press(key)); };
   const korean = steps("gksrmf");
@@ -93,8 +200,10 @@ test("공백에서 즉시 확정하고 F2로 확인된 직전 어절과 공백�
   for (const [keys, words] of [
     ["go", ["go", "해", "go"]],
     ["xl", ["티", "xl", "티"]],
+    ["zi", ["캬", "zi", "캬"]],
     ["Codexdptj", ["Codex에서", "Codexdptj", compose("Codexdptj"), "Codex에서"]],
     ["dudghkzz", ["영화ㅋㅋ", "dudghkzz", "영화ㅋㅋ"]],
+    ["dkzzakwsp", ["아ㅋㅋ맞네", "dkzzakwsp", "아ㅋㅋ맞네"]],
   ]) {
     const s = new TypingSession();
     typeInto(s, keys);

@@ -6,10 +6,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { encode } = require("./replay-keys");
 
-// Exact sentences when the files were frozen. A lower count is a regression.
-// English lost one (500ff became 500ㄹㄹ) when a doubled consonant key became
-// chat jamo.
-const recorded = { korean: 1888, english: 1452, mixed: 1759 };
+// Exact sentences on the fixed sets with context enabled.
+const recorded = { korean: 1928, english: 1470, mixed: 1789 };
 const args = process.argv.slice(2);
 const other = args.find(arg => !arg.startsWith("--"));
 const { TypingSession } = require(other ? path.resolve(other) : "../dubeolsik");

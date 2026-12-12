@@ -15,11 +15,16 @@ function script(text) {
 for (const group of ["korean", "english", "mixed"]) {
   const corpus = fs.readFileSync(path.join(__dirname, "data", group + ".txt"), "utf8");
   let words = 0, changes = 0, repeated = 0, onSpace = 0;
+  let latin = 0, spellingKept = 0;
   for (const [word] of corpus.matchAll(/[A-Za-z가-힣ㄱ-ㅣ]+/g)) {
     const session = new TypingSession();
-    let previous, count = 0;
-    for (const key of Array.from(word, encode).join("")) {
-      const current = script(session.press(key).text);
+    const english = /^[A-Za-z]+$/.test(word);
+    let previous, count = 0, kept = english;
+    const keys = Array.from(word, encode).join("");
+    for (let i = 0; i < keys.length; i++) {
+      const shown = session.press(keys[i]).text;
+      if (english && shown !== word.slice(0, i + 1)) kept = false;
+      const current = script(shown);
       if (previous && current !== previous) count++;
       previous = current;
     }
@@ -29,8 +34,10 @@ for (const group of ["korean", "english", "mixed"]) {
       onSpace++;
     }
     words++;
+    if (english) latin++;
+    if (kept) spellingKept++;
     changes += count;
     if (count >= 2) repeated++;
   }
-  console.log(group, { words, changes, repeated, onSpace });
+  console.log(group, { words, changes, repeated, onSpace, latin, spellingKept });
 }

@@ -410,6 +410,8 @@ var Dubeolsik = (() => {
   // ㅇㄷ de, ㅁㅊ ac, ㅎㄹ gf.
   const chatInitials = new Set("ㅇㅋ ㄱㅅ ㅈㅅ ㅊㅋ ㅎㅇ ㅂㅇ ㅇㅈ ㄹㅇ ㅅㄱ ㄱㅊ ㅁㄹ".split(" ")
     .map(word => Array.from(word, char => spelling.get(char)).join("")));
+  // 캬 also starts zip and zinc. Only the complete lowercase token is Korean.
+  const chatInterjection = "zi";
 
   function koreanKeys(word) {
     let raw = "";
@@ -602,11 +604,46 @@ var Dubeolsik = (() => {
     return { language: "mixed", text: korean + word + particle, englishStart: match.index, englishKeys: word.length };
   }
 
+  // Compose each side of a chat run separately so 아ㅋㅋ맞네 never becomes
+  // 앜ㅋ맞네. Leave the last consonant for the next syllable in ㅎㅎ하하.
+  function chatText(raw) {
+    if (!/zz|gg|bb|nn/.test(raw) || !/^[a-zQWERTOP]+$/.test(raw)) return "";
+    const runs = /([zgbn])\1+/g;
+    let start = 0, text = "", run, afterVowelNN = false;
+    while ((run = runs.exec(raw))) {
+      let count = run[0].length;
+      if (keyTable[raw.charCodeAt(runs.lastIndex)]?.vowel >= 0) {
+        if (count === 2 || run[1] === "b" || run[1] === "n") continue;
+        count--;
+      }
+      // If the run itself ended a recognized English word (dogg in dogged),
+      // it was never shown as chat. Keep that spelling for the next letter.
+      if (!start && ambiguousEnglish.has(raw.slice(0, run.index + count))) return "";
+      const part = compose(raw.slice(start, run.index));
+      if (afterVowelNN && part.length < 2) return "";
+      if (part && (!/^[가-힣]+$/.test(part) || !isKorean(part))) return "";
+      // An English vowel followed by nn is common in e.g. tunnel and gonna.
+      // Require more than one syllable of evidence before splitting there.
+      afterVowelNN = run[1] === "n" && run.index > 0 && /[aeiouy]/.test(raw[run.index - 1]);
+      text += part + keyTable[run[1].charCodeAt(0)].char.repeat(count);
+      start = run.index + count;
+    }
+    if (!start) return "";
+    const tail = compose(raw.slice(start));
+    if (afterVowelNN && !/^[가-힣]{2}/.test(tail)) return "";
+    if (!/^[가-힣]*[ㄱ-ㅎ]?$/.test(tail)) return "";
+    if (start === 2 && knownStems.has(raw.slice(0, start)) && particles.has(tail)) return "";
+    // Leave short Latin abbreviations such as BBC and bbq alone.
+    if (!/[가-힣]/.test(text) && tail && !/^[가-힣]/.test(tail)) return "";
+    return text + tail;
+  }
+
   function candidate(raw, override = null) {
     const lower = raw.toLowerCase();
     // One consonant key pressed twice is chat jamo (ㅇㅇ, ㄴㄴ, ㄱㄱ), however
     // common the letters are as an English abbreviation.
-    if (!override && (/^([qwertasdfgzxcv])\1$/.test(raw) || chatInitials.has(raw))) return { language: "ko", text: compose(raw), englishKeys: 0 };
+    if (!override && (/^([qwertasdfgzxcv])\1$/.test(raw) || chatInitials.has(raw) || raw === chatInterjection))
+      return { language: "ko", text: compose(raw), englishKeys: 0 };
     // A capital after the first letter is a shifted jamo: dO is 얘, not "do".
     if (override === "en" || (!override && ((englishWords.has(lower) && /^.[a-z]*$/.test(raw)) || /^[A-Z]+$/.test(raw) ||
         (ambiguousEnglish.has(lower) && (raw === lower ||
@@ -620,8 +657,7 @@ var Dubeolsik = (() => {
     const measured = sizeLabel(raw) || (hangulStart && measuredField(raw));
     if (measured) return measured;
 
-    // Split repeated chat jamo before composition borrows the first one as a
-    // final, for example 두벌식 "영화" + "ㅋㅋ" would otherwise begin "영홬".
+    // A single run at the end also allows other chat jamo (ㅡㅡ, ㄷㄷ, ㅇㅇ).
     const last = raw[raw.length - 1];
     if (raw.length >= 2 && last === raw[raw.length - 2] && "zgbnmed".includes(last)) {
       let start = raw.length - 2;
@@ -632,6 +668,9 @@ var Dubeolsik = (() => {
         return { language: "ko", text: korean + keyTable[last.charCodeAt(0)].char.repeat(raw.length - start), englishKeys: 0 };
       }
     }
+
+    const chat = chatText(raw);
+    if (chat) return { language: "ko", text: chat, englishKeys: 0 };
 
     // A complete Hangul word must start with an onset and a vowel.
     let wholeKorean = "";
@@ -731,8 +770,53 @@ var Dubeolsik = (() => {
     return { language: "en", text: raw, englishKeys: raw.length };
   }
 
-  function nextOverride(raw, override) {
-    const automatic = candidate(raw);
+  // Store at most five classifications. No text from the application is read
+  // for prediction. A label or topic ending is weak evidence for a short word.
+  function contextTag(word) {
+    if (word.language === "ko") {
+      if (/(?:비타민|옵션|등급|유형|모델|코드|키|버전|언어|단위|크기|길이|무게|높이|너비|두께|용량|사이즈|한글|영어|명령어)(?:은|는|이|가)?$/.test(word.text)) return "-";
+      return /[은는]$/.test(word.text) ? "p" : /[로서]$/.test(word.text) ? "-" : "k";
+    }
+    if (word.language === "mixed") return "-";
+    return word.text.length > 1 && /[a-z]/.test(word.text) && /[aeiou]/i.test(word.text) ? "e" : ".";
+  }
+
+  const unit = /^(?:mm|cm|km|mg|kg|ml|ms|nm|um|kb|mb|gb|tb|hz|fps|db|cc)$/i;
+  function remember(history, word) {
+    return (history.startsWith("#") ? "" : history.slice(-4)) + contextTag(word);
+  }
+
+  function contextual(raw, override, history) {
+    const base = candidate(raw, override);
+    if (override || !history || base.language === "mixed") return base;
+    if (history.startsWith("#")) {
+      if (unit.test(raw) || (history === "#" && /^(st|nd|rd|th)$/i.test(raw))) return candidate(raw, "en");
+      return base;
+    }
+    if (base.language === "en" && /[kp]$/.test(history)) {
+      if (/^([QWERT])\1+$/.test(raw)) return candidate(raw, "ko");
+      if (!/^[a-z]{1,3}$/.test(raw)) return base;
+      if (/^[zn]$/.test(raw) || (raw === "b" && history.endsWith("k")) ||
+          (raw === "g" && /[kp]k$/.test(history))) return candidate(raw, "ko");
+      // Protect language switches after a label or an English expression.
+      if (/e[kp]$/.test(history) || (history.endsWith("p") && raw !== "so")) return base;
+      if (raw.length > 1 && !unit.test(raw) && !knownStems.has(raw)) {
+        const ko = candidate(raw, "ko");
+        if (/^[가-힣]$/.test(ko.text) && isKorean(ko.text)) return ko;
+      }
+    }
+    // Require several English words, and protect Shift jamo and chat.
+    if (base.language === "ko" && /^[A-Za-z][a-z]+$/.test(raw) && !/^[QWERT]/.test(raw) &&
+        (raw.length <= 3 || /^[A-Z]/.test(raw)) && /[aeiou]/i.test(raw) && /^[가-힣]+$/.test(base.text) &&
+        !particles.has(base.text) && base.text !== "다") {
+      const count = history.split("e").length - 1;
+      if (count >= 4 || (count >= 2 && !/[kp-]/.test(history))) return candidate(raw, "en");
+    }
+    return base;
+  }
+
+  function nextOverride(raw, override, history = "") {
+    const automatic = contextual(raw, null, history);
     if (automatic.language === "mixed") {
       if (!override) return "en";
       return override === "en" ? "ko" : null;
@@ -746,18 +830,36 @@ var Dubeolsik = (() => {
 
   // Only the live preview uses prefixes. In particular, "claud" may still
   // become "claude", but ending the word here must still give 치명.
-  const englishPrefixes = new Set();
-  for (const word of [...englishWords, ...knownStems]) {
+  const englishPrefixes = new Set([chatInterjection]);
+  for (const word of [...englishWords, ...knownStems, "github", "chrome"]) {
     if (word.length < 4) continue;
     for (let n = 2; n < word.length; n++) englishPrefixes.add(word.slice(0, n));
   }
 
+  // Search the existing dictionary without storing thousands of extra prefixes.
+  const dictionary = [...ambiguousEnglish].sort();
+  function dictionaryPrefix(prefix) {
+    let lo = 0, hi = dictionary.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (dictionary[mid] < prefix) lo = mid + 1;
+      else hi = mid;
+    }
+    return dictionary[lo]?.startsWith(prefix);
+  }
+
   function preview(raw, current) {
     const lower = raw.toLowerCase();
-    if (current.language === "ko" && englishPrefixes.has(lower) &&
-        /^[A-Za-z][a-z]+$/.test(raw) && /^[가-힣]+$/.test(current.text)) {
+    // A lone chat key can still grow into an English word, e.g. g → github.
+    if (raw.length === 1 && current.language === "ko") return { text: raw, language: "en" };
+    // A prefix such as visu (퍄녀) has a rare first syllable. Don't delay
+    // common Korean syllables just because some English word starts that way.
+    if (current.language === "ko" && !/[QWERTOP]/.test(raw.slice(1)) && /^[가-힣]+$/.test(current.text) &&
+        (englishPrefixes.has(lower) || (raw.length >= 4 && !isKorean(current.text[0]) && dictionaryPrefix(lower)))) {
       return { text: raw, language: "en" };
     }
+    if (current.language === "en" && /^([zgbn])\1+[qwertasdfgzxcvQWERT]$/.test(raw))
+      return { text: compose(raw), language: "ko" };
     // A consonant can be the start of the next syllable (한 → 한ㄱ → 한그).
     // Keep this limited to keys without an English vowel so that English
     // words ending in a consonant do not flip to Hangul on the last key.
@@ -777,6 +879,7 @@ var Dubeolsik = (() => {
       this.raw = "";
       this.override = null;
       this.previous = null;
+      this.history = "";
     }
     // Adapters need only this many characters immediately before the cursor.
     get previousLength() {
@@ -791,8 +894,10 @@ var Dubeolsik = (() => {
       this.previous = null;
       if (key === "toggle" && previous && cursor === previous.start + previous.text.length &&
           before.endsWith(previous.text)) {
-        const override = nextOverride(previous.raw, previous.override);
-        commit = candidate(previous.raw, override).text + " ";
+        const override = nextOverride(previous.raw, previous.override, previous.history);
+        const word = contextual(previous.raw, override, previous.history);
+        commit = word.text + " ";
+        this.history = remember(previous.history, word);
         this.previous = { ...previous, text: commit, override };
         return { commit, handled, text: "", hint: "", remove: previous.text.length };
       }
@@ -802,19 +907,25 @@ var Dubeolsik = (() => {
         this.raw = this.raw.slice(0, -1);
         if (!this.raw) this.override = null;
       } else if (key === "toggle" && this.raw) {
-        this.override = nextOverride(this.raw, this.override);
-      } else if (key === "space" && this.raw && !this.override && cursor >= 0) {
-        const raw = this.raw;
-        commit = candidate(raw).text + " ";
+        this.override = nextOverride(this.raw, this.override, this.history);
+      } else if (key === "space" && this.raw) {
+        const { raw, override, history } = this;
+        const word = contextual(raw, override, history);
+        handled = !override && cursor >= 0;
+        commit = word.text + (handled ? " " : "");
         this.reset();
-        this.previous = { raw, text: commit, start: cursor, override: null };
+        this.history = remember(history, word);
+        if (handled) this.previous = { raw, text: commit, start: cursor, override: null, history };
       } else {
+        const afterNumber = !this.raw && key === "space" && this.history === "#";
         handled = Boolean(this.raw) && (key === "boundary" || key === "escape");
-        if (this.raw && key !== "escape") commit = candidate(this.raw, this.override).text;
+        if (this.raw && key !== "escape") commit = contextual(this.raw, this.override, this.history).text;
         this.reset();
+        if (/^[0-9]$/.test(key)) this.history = "#";
+        if (afterNumber) this.history = "# ";
       }
 
-      const current = this.raw ? candidate(this.raw, this.override) : null;
+      const current = this.raw ? contextual(this.raw, this.override, this.history) : null;
       let shown = current;
       let hint = "";
       if (current) {
@@ -822,7 +933,7 @@ var Dubeolsik = (() => {
         if (shown !== current) {
           hint = "Space " + current.text + " · F2 고정";
         } else if (current.language !== "en") {
-          const other = this.override ? candidate(this.raw, nextOverride(this.raw, this.override)).text : this.raw;
+          const other = this.override ? contextual(this.raw, nextOverride(this.raw, this.override, this.history), this.history).text : this.raw;
           if (other !== current.text) hint = "F2 " + other;
         }
       }

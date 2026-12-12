@@ -122,9 +122,12 @@ def tap(symbol):
     time.sleep(.02)
 
 
-def type_text(text):
+def type_text(text, *, observe=False):
     for char in text:
         tap(ord(char))
+        if observe:
+            # Allow the compositor to send this preedit before the next key.
+            time.sleep(.04)
 
 
 def switch_source(expected):
@@ -234,7 +237,7 @@ def check(app, hidden=False, korean=False):
                 tap(0xff08)
                 expected = "gkrh-90"
             else:
-                type_text("claude gksrmf go ")
+                type_text("claude gksrmf go ", observe=True)
                 tap(0xffbf)  # F2 after Space: change go to 해, retaining the space.
                 type_text("xl ")
                 tap(0xffbf)  # 티 to xl
@@ -258,12 +261,17 @@ def check(app, hidden=False, korean=False):
                 type_text(" Rmx dudghkzz tvdptj YHandur mm anrpkg")
                 type_text(" mtkdlwm 183/76 work did 2xl")
                 tap(0xffbf)  # F2
-                type_text(", xl")
+                type_text(", zi vi zip github visual chrome zzdkssud dkzzakwsp bbakwdk gggkgk xl", observe=True)
+                type_text(". dlrjs so rjdi. dhsmfdms rmaks go. This is al. 32gb 32 gb 5th")
+                type_text(". dlrjs so ", observe=True)
+                tap(0xffbf)  # The automatic reading was 내. F2 should restore so.
+                type_text("go")
                 expected = "claude 한글 해 xl Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
                 expected += " 채널A 채널A에서 갤럭시S"
                 expected += " 몇m이나 올레tv에서"
                 expected += " 끝 영화ㅋㅋ tv에서 YH무역 mm 무게kg"
-                expected += " m사이즈 183/76 work did 2xl, 티"
+                expected += " m사이즈 183/76 work did 2xl, 캬 vi zip github visual chrome ㅋㅋ안녕 아ㅋㅋ맞네 ㅠㅠ맞아 ㅎㅎ하하 티"
+                expected += ". 이건 내 거야. 오늘은 그만 해. This is al. 32gb 32 gb 5th. 이건 so go"
             tap(0xff0d)  # Return
             actual = proc.communicate(timeout=6)[0].rstrip("\n")
             protocol = trace.read_text(errors="replace")
@@ -276,9 +284,14 @@ def check(app, hidden=False, korean=False):
                 # A compositor can resend the same preedit after a cursor update.
                 messages = re.findall(r'\.preedit_string\("([^"]+)', protocol)
                 preedits = [value for value, _ in groupby(messages)]
-                if preedits[:6] != ["c", "cl", "cla", "clau", "claud", "claude"]:
-                    raise AssertionError(f"English spelling changed: {preedits[:6]}")
-                for word in ["한ㄱ", "한글", "go", "티"]:
+                for word in ["claude", "github", "visual", "chrome"]:
+                    if word not in preedits:
+                        raise AssertionError(f"{app}: missing {word!r} in {preedits!r}, committed {actual!r}")
+                    end = preedits.index(word) + 1
+                    steps = preedits[end - len(word):end]
+                    if steps != [word[:i] for i in range(1, len(word) + 1)]:
+                        raise AssertionError(f"English spelling changed for {word}: {steps}")
+                for word in ["한ㄱ", "한글", "go", "티", "ㅋㅋㅇ", "아ㅋㅋㅁ", "아ㅋㅋ맞ㄴ", "ㅠㅠㅁ", "ㅎㅎ하하"]:
                     if word not in preedits:
                         raise AssertionError(f"Missing {word!r} in {preedits[:30]!r}")
             if app in ("terminal-probe", "other-password") and ("안" in shown or "녕" in shown):

@@ -31,6 +31,12 @@ function apply(action) {
   const before = action === "toggle" && session.previousLength ?
     editor.value.slice(Math.max(0, start - session.previousLength), start) : "";
   const result = session.press(action, start, before);
+  // Keep the same insertion point for an unhandled Space after a forced
+  // word or number. A native input event would reset the context below.
+  if (action === "space" && !result.handled && anchor !== null) {
+    result.commit += " ";
+    result.handled = true;
+  }
   if (result.remove) start -= result.remove;
   const insert = result.commit + result.text;
   if (!result.handled && !preview && !insert) {
@@ -72,7 +78,14 @@ editor.addEventListener("keydown", event => {
 editor.addEventListener("pointerdown", reset);
 editor.addEventListener("blur", reset);
 editor.addEventListener("compositionstart", reset);
-editor.addEventListener("input", () => { if (!editing) reset(); });
+editor.addEventListener("input", event => {
+  if (editing) return;
+  reset();
+  if (event.inputType === "insertText" && /^[0-9]$/.test(event.data)) {
+    session.press("0");
+    anchor = editor.selectionStart;
+  }
+});
 editor.addEventListener("select", () => { if (!editing && anchor !== null && !atEnd()) reset(); });
 toggle.addEventListener("mousedown", event => event.preventDefault());
 toggle.addEventListener("click", () => { editor.focus(); apply("toggle"); });

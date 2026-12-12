@@ -112,6 +112,7 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
     char letter[] = { (char)key, 0 };
     if (!shortcut) {
         if ((key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')) action = letter;
+        else if (key >= '0' && key <= '9') action = "0"; // numeric boundary, pass the actual key through
         else if (key == ' ') action = shift ? "boundary" : "space";
         else if (key == 0xffbf) action = "toggle"; // F2
         else if (key == 0xff08) action = "backspace";

@@ -82,6 +82,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         let action = "break";
         if (!(state & shortcuts)) {
             if (key < 128 && /^[a-z]$/i.test(String.fromCharCode(key))) action = String.fromCharCode(key);
+            else if (key >= 48 && key <= 57) action = "0";
             else if (key === IBus.KEY_space) action = state & mod.SHIFT_MASK ? "boundary" : "space";
             else if (key === IBus.KEY_F2) action = "toggle";
             else if (key === IBus.KEY_BackSpace) action = "backspace";
