@@ -16,6 +16,58 @@ function typeInto(session, text) {
   return output;
 }
 
+// Capital keys here are physical Shift chords. typeInto also covers key
+// symbols delivered without Shift, such as those produced by Caps Lock.
+const typeShifted = (session, keys) =>
+  Array.from(keys, key => session.press(key, -1, "", /[A-Z]/.test(key)));
+
+test("쌍자음 뒤 모음까지 Shift가 눌려 있어도 한글이 이어짐", () => {
+  const s = new TypingSession();
+  const steps = typeShifted(s, "EKqnsgo");
+  assert.deepEqual(steps.map(step => step.text), ["E", "따", "땁", "따부", "따분", "따붆", "따분해"]);
+  assert.equal(steps[1].hint, "Space EK · F2 고정");
+  assert.equal(s.press("space", 0).commit, "따분해 ");
+  assert.equal(s.press("toggle", 4, "따분해 ").commit, "EKqnsgo ");
+  assert.equal(s.press("toggle", 8, "EKqnsgo ").commit, "따분해 ");
+  for (const [keys, text] of [
+    ["QKffl", "빨리"], ["WKwkdaus", "짜장면"], ["TKf", "쌀"],
+    ["RHfl", "꼬리"], ["RNa", "꿈"], ["ELrk", "띠가"], ["RKwl", "까지"],
+    ["dkQK", "아빠"], ["rkRMa", "가끔"], ["dlTDjdy", "있어요"], ["qhRDma", "볶음"],
+    ["EOfh", "때로"], ["EPdj", "떼어"], ["djRO", "어깨"], ["gkaRP", "함께"],
+    ["dP", "예"], ["dO", "얘"], ["dPQJdy", "예뻐요"],
+  ]) {
+    typeShifted(s, keys);
+    assert.equal(s.press("break").commit, text, keys);
+  }
+});
+
+test("Shift 모음 미리보기, 대문자 확정, F2와 백스페이스", () => {
+  const s = new TypingSession();
+  for (const [pair, expected] of [["EK", "따"], ["EP", "떼"], ["EL", "띠"], ["EH", "또"], ["EN", "뚜"]]) {
+    assert.equal(typeShifted(s, pair).at(-1).text, expected);
+    assert.equal(s.press("space", 0).commit, pair + " ");
+    assert.equal(s.press("toggle", 3, pair + " ").commit, expected + " ");
+    typeShifted(s, pair);
+    assert.equal(s.press("toggle").text, expected);
+    assert.equal(s.press("break").commit, expected);
+  }
+  assert.equal(typeShifted(s, "RNd").at(-1).text, "꿍");
+  assert.equal(s.press("toggle").text, "꿍");
+  assert.equal(s.press("break").commit, "꿍");
+  typeShifted(s, "EKq");
+  assert.equal(s.press("backspace").text, "따");
+  assert.equal(s.press("backspace").text, "E");
+  assert.equal(s.press("k").text, "따");
+  s.reset();
+  assert.equal(s.press("E").text, "E");
+  assert.equal(s.press("K").text, "EK");
+  assert.equal(s.press("break").commit, "EK");
+  for (const word of ["EKS", "RHEL", "EP", "EU에서", "EBS에서", "아프리카TV", "국가RD", "USB", "TV"]) {
+    typeShifted(s, keysOf(word));
+    assert.equal(s.press("break").commit, word);
+  }
+});
+
 test("공백과 문장 부호로 어절을 나누고 크기 표기와 티는 기존 판정 유지", () => {
   for (const text of ["흰색 티 구입", "사이즈는 티", "보통 티 잘 안나요", "183/76 티", "m사이즈를 주문"]) {
     const s = new TypingSession();

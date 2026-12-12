@@ -88,10 +88,10 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
             else if (key === IBus.KEY_BackSpace) action = "backspace";
             else if (key === IBus.KEY_Escape) action = "escape";
         }
-        return this.press(action);
+        return this.press(action, Boolean(state & mod.SHIFT_MASK));
     }
 
-    press(action) {
+    press(action, shift = false) {
         let cursor = -1, before = "";
         if (!this.terminal && this.hasSurrounding &&
             ((action === "space" && this.visible) || (action === "toggle" && this.session.previousLength))) {
@@ -102,7 +102,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
                     before = GLib.utf8_substring(text.get_text(), pos - this.session.previousLength, pos);
             }
         }
-        const result = this.session.press(action, cursor, before);
+        const result = this.session.press(action, cursor, before, shift);
         if (result.remove) this.delete_surrounding_text(-result.remove, result.remove);
         if (result.commit) {
             if (this.visible) this.show("");

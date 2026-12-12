@@ -122,6 +122,21 @@ def tap(symbol):
     time.sleep(.02)
 
 
+def shifted_pair(first, second):
+    # Send physical evdev keycodes so Shift stays down across both presses.
+    def send(code, pressed):
+        remote("NotifyKeyboardKeycode", GLib.Variant("(ub)", (code, pressed)))
+
+    send(42, True)  # Left Shift
+    try:
+        for code in (first, second):
+            send(code, True)
+            send(code, False)
+            time.sleep(.07)
+    finally:
+        send(42, False)
+
+
 def type_text(text, *, observe=False):
     for char in text:
         tap(ord(char))
@@ -266,12 +281,22 @@ def check(app, hidden=False, korean=False):
                 type_text(". dlrjs so ", observe=True)
                 tap(0xffbf)  # The automatic reading was 내. F2 should restore so.
                 type_text("go")
+                type_text(". ")
+                shifted_pair(18, 37)  # E + K
+                type_text("qnsgo ", observe=True)
+                shifted_pair(18, 25)  # E + P
+                type_text("dj ")
+                shifted_pair(18, 37)
+                type_text(" ")
+                shifted_pair(18, 37)
+                tap(0xffbf)
                 expected = "claude 한글 해 xl Claude Code 하고 Codex 그리고 Grok 해 한 Codex에서 TV에서 Codex에서는 URL은 B급 Enter키를 B급이나 AI모델"
                 expected += " 채널A 채널A에서 갤럭시S"
                 expected += " 몇m이나 올레tv에서"
                 expected += " 끝 영화ㅋㅋ tv에서 YH무역 mm 무게kg"
                 expected += " m사이즈 183/76 work did 2xl, 캬 vi zip github visual chrome ㅋㅋ안녕 아ㅋㅋ맞네 ㅠㅠ맞아 ㅎㅎ하하 티"
                 expected += ". 이건 내 거야. 오늘은 그만 해. This is al. 32gb 32 gb 5th. 이건 so go"
+                expected += ". 따분해 떼어 EK 따"
             tap(0xff0d)  # Return
             actual = proc.communicate(timeout=6)[0].rstrip("\n")
             protocol = trace.read_text(errors="replace")
@@ -291,7 +316,8 @@ def check(app, hidden=False, korean=False):
                     steps = preedits[end - len(word):end]
                     if steps != [word[:i] for i in range(1, len(word) + 1)]:
                         raise AssertionError(f"English spelling changed for {word}: {steps}")
-                for word in ["한ㄱ", "한글", "go", "티", "ㅋㅋㅇ", "아ㅋㅋㅁ", "아ㅋㅋ맞ㄴ", "ㅠㅠㅁ", "ㅎㅎ하하"]:
+                for word in ["한ㄱ", "한글", "go", "티", "ㅋㅋㅇ", "아ㅋㅋㅁ", "아ㅋㅋ맞ㄴ", "ㅠㅠㅁ", "ㅎㅎ하하",
+                             "따", "땁", "따부", "따분", "따분해", "떼"]:
                     if word not in preedits:
                         raise AssertionError(f"Missing {word!r} in {preedits[:30]!r}")
             if app in ("terminal-probe", "other-password") and ("안" in shown or "녕" in shown):

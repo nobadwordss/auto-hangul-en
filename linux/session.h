@@ -118,7 +118,7 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
         else if (key == 0xff08) action = "backspace";
         else if (key == 0xff1b) action = "escape";
     }
-    JSValue args[] = { JS_NewString(js, action), JS_NewInt32(js, cursor), JS_UNDEFINED };
+    JSValue args[] = { JS_NewString(js, action), JS_NewInt32(js, cursor), JS_UNDEFINED, JS_NewBool(js, shift) };
     if (key == 0xffbf && !shortcut && surrounding && cursor > 0) {
         JSValue length = JS_GetPropertyStr(js, session, "previousLength");
         int32_t chars = 0;
@@ -130,7 +130,7 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
             args[2] = JS_NewStringLen(js, start, end - start);
         }
     }
-    JSValue result = JS_Invoke(js, session, press_method, 3, args);
+    JSValue result = JS_Invoke(js, session, press_method, 4, args);
     JS_FreeValue(js, args[0]);
     JS_FreeValue(js, args[2]);
     if (JS_IsException(result)) {

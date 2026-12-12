@@ -24,13 +24,13 @@ function atEnd() {
     editor.value.slice(anchor, end) === preview;
 }
 
-function apply(action) {
+function apply(action, shift = false) {
   if (!atEnd()) reset();
   let start = anchor ?? editor.selectionStart;
   const end = anchor === null ? editor.selectionEnd : anchor + preview.length;
   const before = action === "toggle" && session.previousLength ?
     editor.value.slice(Math.max(0, start - session.previousLength), start) : "";
-  const result = session.press(action, start, before);
+  const result = session.press(action, start, before, shift);
   // Keep the same insertion point for an unhandled Space after a forced
   // word or number. A native input event would reset the context below.
   if (action === "space" && !result.handled && anchor !== null) {
@@ -73,7 +73,7 @@ editor.addEventListener("keydown", event => {
     else if (event.key === "Escape") action = "escape";
     else if (event.key === "F2") action = "toggle";
   }
-  if (apply(action)) event.preventDefault();
+  if (apply(action, event.shiftKey)) event.preventDefault();
 });
 editor.addEventListener("pointerdown", reset);
 editor.addEventListener("blur", reset);

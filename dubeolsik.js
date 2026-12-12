@@ -815,8 +815,25 @@ var Dubeolsik = (() => {
     return base;
   }
 
-  function nextOverride(raw, override, history = "") {
-    const automatic = contextual(raw, null, history);
+  // Only relax adjacent keys typed with Shift. Never change the raw spelling
+  // used for an acronym, the English F2 candidate or a mixed word.
+  function reading({ raw, hangul, history }, override) {
+    if (hangul === raw || override === "en") return contextual(raw, override, history);
+    if (override === "ko") return candidate(hangul, "ko");
+    if (/[a-z]/.test(raw) && /^[a-zQWERTOP]+$/.test(hangul)) {
+      const prefix = /^[A-Z]{2}(?=[a-z])/.exec(raw)?.[0];
+      // Preserve known English stems (EU에서). A Korean reading can also
+      // end in a particle, e.g. 따로, 때는.
+      if (!prefix || !knownStems.has(prefix.toLowerCase())) {
+        const relaxed = candidate(hangul);
+        if (relaxed.language === "ko" && /^[가-힣]+$/.test(relaxed.text)) return relaxed;
+      }
+    }
+    return contextual(raw, null, history);
+  }
+
+  function nextOverride(raw, override, history = "", hangul = raw) {
+    const automatic = reading({ raw, hangul, history }, null);
     if (automatic.language === "mixed") {
       if (!override) return "en";
       return override === "en" ? "ko" : null;
@@ -848,8 +865,15 @@ var Dubeolsik = (() => {
     return dictionary[lo]?.startsWith(prefix);
   }
 
-  function preview(raw, current) {
+  function preview({ raw, hangul }, current) {
     const lower = raw.toLowerCase();
+    // EK → 따, EKq → 땁. Keep the all-caps commit until there is more
+    // evidence or F2 explicitly selects the Hangul spelling.
+    if (current.language === "en" && hangul !== raw && /^[a-zQWERTOP]+$/.test(hangul) &&
+        (raw.length === 2 || /[a-z]/.test(raw))) {
+      const text = compose(hangul);
+      if (/^[가-힣]+[ㄱ-ㅎ]?$/.test(text)) return { text, language: "ko" };
+    }
     // A lone chat key can still grow into an English word, e.g. g → github.
     if (raw.length === 1 && current.language === "ko") return { text: raw, language: "en" };
     // A prefix such as visu (퍄녀) has a rare first syllable. Don't delay
@@ -877,6 +901,8 @@ var Dubeolsik = (() => {
     constructor() { this.reset(); }
     reset() {
       this.raw = "";
+      this.hangul = "";
+      this.shifted = false;
       this.override = null;
       this.previous = null;
       this.history = "";
@@ -887,53 +913,60 @@ var Dubeolsik = (() => {
     }
     // Cursor offsets refer to the application's committed text, excluding preedit.
     // A missing cursor or a selection disables replacing the previous word.
-    press(key, cursor = -1, before = "") {
+    press(key, cursor = -1, before = "", shift = false) {
       let commit = "";
       let handled = true;
       const previous = this.previous;
       this.previous = null;
       if (key === "toggle" && previous && cursor === previous.start + previous.text.length &&
           before.endsWith(previous.text)) {
-        const override = nextOverride(previous.raw, previous.override, previous.history);
-        const word = contextual(previous.raw, override, previous.history);
+        const override = nextOverride(previous.raw, previous.override, previous.history, previous.hangul);
+        const word = reading(previous, override);
         commit = word.text + " ";
         this.history = remember(previous.history, word);
         this.previous = { ...previous, text: commit, override };
         return { commit, handled, text: "", hint: "", remove: previous.text.length };
       }
       if (/^[a-z]$/i.test(key)) {
+        // A late Shift release can affect a vowel after ㅃㅉㄸㄲㅆ, or
+        // the next onset after a final ㄲ/ㅆ. Shift+O/P elsewhere is ㅒ/ㅖ.
+        const spill = shift && this.shifted && /^(?:[QWERT][YUIOPHJKLBNM]|[RT][ASDFGZXCV])$/.test(this.raw.slice(-1) + key);
+        this.hangul += spill ? key.toLowerCase() : key;
         this.raw += key;
+        this.shifted = shift;
       } else if (key === "backspace" && this.raw) {
         this.raw = this.raw.slice(0, -1);
+        this.hangul = this.hangul.slice(0, -1);
+        this.shifted = false;
         if (!this.raw) this.override = null;
       } else if (key === "toggle" && this.raw) {
-        this.override = nextOverride(this.raw, this.override, this.history);
+        this.override = nextOverride(this.raw, this.override, this.history, this.hangul);
       } else if (key === "space" && this.raw) {
-        const { raw, override, history } = this;
-        const word = contextual(raw, override, history);
+        const { raw, hangul, override, history } = this;
+        const word = reading(this, override);
         handled = !override && cursor >= 0;
         commit = word.text + (handled ? " " : "");
         this.reset();
         this.history = remember(history, word);
-        if (handled) this.previous = { raw, text: commit, start: cursor, override: null, history };
+        if (handled) this.previous = { raw, hangul, text: commit, start: cursor, override: null, history };
       } else {
         const afterNumber = !this.raw && key === "space" && this.history === "#";
         handled = Boolean(this.raw) && (key === "boundary" || key === "escape");
-        if (this.raw && key !== "escape") commit = contextual(this.raw, this.override, this.history).text;
+        if (this.raw && key !== "escape") commit = reading(this, this.override).text;
         this.reset();
         if (/^[0-9]$/.test(key)) this.history = "#";
         if (afterNumber) this.history = "# ";
       }
 
-      const current = this.raw ? contextual(this.raw, this.override, this.history) : null;
+      const current = this.raw ? reading(this, this.override) : null;
       let shown = current;
       let hint = "";
       if (current) {
-        if (!this.override) shown = preview(this.raw, current);
+        if (!this.override) shown = preview(this, current);
         if (shown !== current) {
           hint = "Space " + current.text + " · F2 고정";
         } else if (current.language !== "en") {
-          const other = this.override ? contextual(this.raw, nextOverride(this.raw, this.override, this.history), this.history).text : this.raw;
+          const other = this.override ? reading(this, nextOverride(this.raw, this.override, this.history, this.hangul)).text : this.raw;
           if (other !== current.text) hint = "F2 " + other;
         }
       }
