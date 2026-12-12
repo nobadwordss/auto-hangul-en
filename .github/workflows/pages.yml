@@ -30,6 +30,8 @@ jobs:
       - name: Test typing and stage the demo
         run: |
           node --test dubeolsik.test.js
+          node tests/short-terms.js
+          node tests/chat-jamo.js
           mkdir -p _site/assets
           cp index.html style.css dubeolsik.js editor.js LICENSE packaging/auto-hangul-en.asc _site/
           cp assets/icon.svg _site/assets/

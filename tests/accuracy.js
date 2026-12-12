@@ -7,7 +7,7 @@ const path = require("node:path");
 const { encode } = require("./replay-keys");
 
 // Exact sentences on the fixed sets with context enabled.
-const recorded = { korean: 1928, english: 1470, mixed: 1789 };
+const recorded = { korean: 1936, english: 1470, mixed: 1802 };
 const args = process.argv.slice(2);
 const other = args.find(arg => !arg.startsWith("--"));
 const { TypingSession } = require(other ? path.resolve(other) : "../dubeolsik");

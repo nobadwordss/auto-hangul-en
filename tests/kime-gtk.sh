@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+export XDG_CONFIG_HOME="$stage/config" XDG_RUNTIME_DIR="$stage/run" XDG_CACHE_HOME="$stage/cache"
+mkdir -m 700 -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"
+export GSK_RENDERER=cairo GTK_A11Y=none GDK_BACKEND=x11 GSETTINGS_BACKEND=memory
+unset WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS
+dbus-run-session -- xvfb-run -a bash -euo pipefail <<'SESSION'
+for version in 3 4; do
+    linux/kime/run-gtk "$version" "${PYTHON:-python3}" - "$version" > "$XDG_RUNTIME_DIR/result" <<'PY' &
+import gi, sys
+gi.require_version("Gtk", sys.argv[1] + ".0")
+from gi.repository import Gtk, GLib
+loop = GLib.MainLoop()
+window = Gtk.Window(title="Kime-test-" + sys.argv[1])
+entry = Gtk.Entry()
+# Exercise visibility independently from the password and PIN purposes,
+# then return to an ordinary field without changing focus.
+cases = [
+    (False, Gtk.InputPurpose.FREE_FORM, Gtk.InputHints.NONE),
+    (True, Gtk.InputPurpose.PASSWORD, Gtk.InputHints.NONE),
+    (True, Gtk.InputPurpose.PIN, Gtk.InputHints.NONE),
+]
+if sys.argv[1] == "4":
+    cases.append((True, Gtk.InputPurpose.FREE_FORM, Gtk.InputHints.PRIVATE))
+cases.append((True, Gtk.InputPurpose.FREE_FORM, Gtk.InputHints.NONE))
+cases = iter(cases)
+def submit(widget):
+    print(widget.get_text(), flush=True)
+    setting = next(cases, None)
+    if setting is None:
+        loop.quit()
+        return
+    widget.set_text("")
+    widget.set_visibility(setting[0])
+    widget.set_input_purpose(setting[1])
+    widget.set_input_hints(setting[2])
+entry.connect("activate", submit)
+if sys.argv[1] == "3":
+    window.add(entry)
+    window.show_all()
+else:
+    window.set_child(entry)
+    window.present()
+entry.grab_focus()
+GLib.timeout_add_seconds(15, loop.quit)
+loop.run()
+PY
+    client=$!
+    window=$(timeout 10 xdotool search --sync --onlyvisible --name "^Kime-test-$version$" | head -n1)
+    xdotool windowfocus --sync "$window"
+    sleep .3
+    xdotool type --delay 32 "gksrmf hello "
+    xdotool type --delay 32 "gksrmf"
+    xdotool key F2 space
+    xdotool type --delay 32 "Codex"
+    xdotool key shift+space
+    xdotool type --delay 32 "dptj dudghkz dmddd ddakwdk zzbb aldksb gptzz gksrmfAPIdhkSDKfmf gksrmfabcfmf"
+    xdotool key shift+F2 space
+    xdotool type --delay 25 rkz
+    xdotool key shift+F2 space
+    xdotool key Return
+    expected='한글 hello gksrmf Codex에서 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ '
+    private_cases=3
+    if [[ $version == 4 ]]; then private_cases=4; fi
+    for ((i = 0; i <= private_cases; ++i)); do
+        sleep .2
+        xdotool type --delay 32 "gksrmf"
+        xdotool key Return
+        if (( i < private_cases )); then expected+=$'\ngksrmf'; else expected+=$'\n한글'; fi
+    done
+    wait "$client"
+    actual=$(cat "$XDG_RUNTIME_DIR/result")
+    if [[ $actual != "$expected" ]]; then
+        printf 'GTK %s unexpected result <%s>\n' "$version" "$actual" >&2
+        exit 1
+    fi
+    echo "GTK $version passed"
+done
+SESSION

@@ -29,6 +29,8 @@ jobs:
       - run: |
           bash tests/release.sh
           node --test dubeolsik.test.js
+          node tests/short-terms.js
+          node tests/chat-jamo.js
           node tests/accuracy.js
 
   packages:

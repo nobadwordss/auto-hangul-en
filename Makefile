@@ -39,3 +39,29 @@ install-fcitx5: build/libautohangul.so
 	install -D $(INSTALL_STRIP) -m755 $< "$(DESTDIR)$(FCITX5_LIBDIR)/libautohangul.so"
 	install -Dm644 linux/fcitx5/addon.conf "$(DESTDIR)/usr/share/fcitx5/addon/autohangul.conf"
 	install -Dm644 linux/fcitx5/inputmethod.conf "$(DESTDIR)/usr/share/fcitx5/inputmethod/auto-hangul-en.conf"
+
+# Optional Kime source build, kept separate from the IBus and Fcitx packages.
+.PHONY: kime test-kime test-kime-gtk test-kime-xim
+kime:
+	bash linux/kime/build.sh build
+
+test-kime:
+	bash linux/kime/build.sh test
+
+test-kime-gtk: kime
+	bash tests/kime-gtk.sh
+
+test-kime-xim: kime
+	bash tests/kime-xim.sh
+
+.PHONY: test-kime-wayland test-kime-sway test-kime-xwayland
+test-kime-wayland: kime
+	bash tests/kime-wayland.sh
+
+test-kime-sway: kime
+	bash tests/kime-wayland.sh sway
+
+# Kime uses a different popup policy when debug assertions are disabled.
+test-kime-xwayland:
+	bash linux/kime/build.sh xim-release
+	KIME_XIM="$(CURDIR)/build/kime/target/release/kime-xim" bash tests/kime-xim.sh xwayland

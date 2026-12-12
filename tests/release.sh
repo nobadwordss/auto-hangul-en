@@ -22,13 +22,18 @@ check_release() {
     done
     bash "$root/packaging/release.sh" "$input" >/dev/null
     grep -Fq "v$input $kind" notes.md
+    if [[ $input == 1.0.1 ]]; then
+        grep -Fq "Shift+F2" notes.md
+        grep -Fq "/blob/v$input/linux/kime/README.md" notes.md
+        grep -Fq "/blob/v$input/docs/security-audit.ko.md" notes.md
+    fi
     [[ $(wc -l < dist/SHA256SUMS) == 9 ]]
     for file in dist/*.deb dist/*.x86_64.rpm; do
         grep -Fq "/download/v$input/${file#dist/})" notes.md
     done
 }
 
-check_release 1.0.0 1.0.0 '정식 릴리스' '--latest'
+check_release 1.0.1 1.0.1 '정식 릴리스' '--latest'
 check_release 1.1.0-beta.1 '1.1.0~beta.1' '베타 버전' '--prerelease --latest=false'
 check_release 1.1.0-rc.2 '1.1.0~rc.2' '출시 후보' '--prerelease --latest=false'
 for invalid in 1.0 1.0.0-rc 1.0.0-alpha.1 1.0.0-rc.01 01.0.0 1.0.0/other; do

@@ -22,7 +22,7 @@ bash packaging/container.sh debian:13 "$version"
 
 | 태그 예시 | GitHub Releases | RPM·DEB 버전 |
 | --- | --- | --- |
-| `v1.0.0` | 정식 릴리스로 공개하고 **Latest**로 지정 | `1.0.0` |
+| `v1.0.1` | 정식 릴리스로 공개하고 **Latest**로 지정 | `1.0.1` |
 | `v1.1.0-beta.1` | 베타 버전으로 공개하고 기존 Latest 유지 | `1.1.0~beta.1` |
 | `v1.1.0-rc.1` | 출시 후보로 공개하고 기존 Latest 유지 | `1.1.0~rc.1` |
 
@@ -55,7 +55,7 @@ git push origin "refs/tags/v$version"
   db=$(mktemp -d)
   trap 'rm -rf -- "$db"' EXIT
   rpmkeys --dbpath "$db" --import auto-hangul-en.asc
-  rpmkeys --dbpath "$db" --define '_pkgverify_level all' --checksig --verbose ibus-auto-hangul-en-1.0.0-1.fc45.x86_64.rpm
+  rpmkeys --dbpath "$db" --define '_pkgverify_level all' --checksig --verbose ibus-auto-hangul-en-1.0.1-1.fc45.x86_64.rpm
 )
 ```
 
@@ -64,7 +64,7 @@ git push origin "refs/tags/v$version"
 ```sh
 (
   set -e
-  file=ibus-auto-hangul-en_1.0.0-1ubuntu24.04_amd64.deb
+  file=ibus-auto-hangul-en_1.0.1-1ubuntu24.04_amd64.deb
   keyring=$(mktemp)
   trap 'rm -f "$keyring"' EXIT
   gpg --dearmor < auto-hangul-en.asc > "$keyring"

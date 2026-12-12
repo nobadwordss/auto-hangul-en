@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Use the staged Kime GTK modules for one application, without installing them.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+stage="$root/build/kime/stage/usr"
+if (( $# < 2 )) || [[ $1 != 3 && $1 != 4 ]]; then
+    echo "Usage: $0 {3|4} GTK-APPLICATION [ARG...]" >&2
+    exit 2
+fi
+version=$1
+shift
+lib=$(find "$stage" -name libkime_engine.so -printf '%h\n' -quit 2>/dev/null || true)
+if [[ ! -f $lib/libkime_engine.so ]]; then
+    echo 'Build Kime first with make kime.' >&2
+    exit 1
+fi
+export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PATH="$stage/bin:$PATH"
+gtk3="$lib/gtk-3.0/3.0.0/immodules/libim-kime.so"
+gtk4="$lib/gtk-4.0/4.0.0/immodules"
+if [[ $version == 3 && -f $gtk3 ]]; then
+    query=$(command -v gtk-query-immodules-3.0 || command -v gtk-query-immodules-3.0-64 || true)
+    if [[ -z $query ]]; then
+        query=$(pkg-config --variable=gtk_query_immodules gtk+-3.0)
+    fi
+    export GTK_IM_MODULE_FILE="$root/build/kime/immodules.cache"
+    "$query" "$gtk3" > "$GTK_IM_MODULE_FILE.tmp.$$"
+    mv "$GTK_IM_MODULE_FILE.tmp.$$" "$GTK_IM_MODULE_FILE"
+elif [[ $version == 4 && -f $gtk4/libkime-gtk4.so ]]; then
+    export GIO_EXTRA_MODULES="$gtk4${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
+else
+    echo "Install GTK $version development headers and rebuild Kime." >&2
+    exit 1
+fi
+export GTK_IM_MODULE=kime KIME_AUTO_HANGUL_EN=1
+exec "$@"

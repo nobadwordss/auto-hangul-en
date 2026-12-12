@@ -1,5 +1,5 @@
 Name:           auto-hangul-en
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Automatic Hangul and English input method
 # Code: MIT. Generated word tables in dubeolsik.js: CC-BY-SA-4.0 (see README.md).
@@ -61,6 +61,10 @@ configuration.
 %{_datadir}/fcitx5/inputmethod/%{name}.conf
 
 %changelog
+* Sat Dec 12 2026 nobadwordss - 1.0.1-1
+- Clear Fcitx 5 preedit and correction history before sensitive input
+- Improve mixed words and chat jamo, add Shift+F2 for alternate boundaries
+
 * Sat Dec 12 2026 nobadwordss - 1.0.0-1
 - First stable release for IBus and Fcitx 5
 

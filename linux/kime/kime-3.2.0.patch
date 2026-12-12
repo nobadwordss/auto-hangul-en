@@ -1,0 +1,690 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -57,6 +57,12 @@
+ ]
+
+ [[package]]
++name = "allocator-api2"
++version = "0.2.22"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
++
++[[package]]
+ name = "android-activity"
+ version = "0.6.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1493,6 +1499,17 @@
+ ]
+
+ [[package]]
++name = "hashbrown"
++version = "0.17.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
++dependencies = [
++ "allocator-api2",
++ "equivalent",
++ "foldhash",
++]
++
++[[package]]
+ name = "heck"
+ version = "0.5.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1662,7 +1679,7 @@
+ checksum = "7714e70437a7dc3ac8eb7e6f8df75fd8eb422675fc7678aff7364301092b1017"
+ dependencies = [
+  "equivalent",
+- "hashbrown",
++ "hashbrown 0.16.1",
+ ]
+
+ [[package]]
+@@ -1879,6 +1896,8 @@
+  "kime-run-dir",
+  "parking_lot",
+  "pretty_assertions",
++ "rquickjs",
++ "rustix 1.1.3",
+  "serde_yaml",
+  "xdg",
+ ]
+@@ -2139,7 +2158,7 @@
+  "cfg_aliases",
+  "codespan-reporting",
+  "half",
+- "hashbrown",
++ "hashbrown 0.16.1",
+  "hexf-parse",
+  "indexmap",
+  "libm",
+@@ -3102,6 +3121,15 @@
+ checksum = "7a2d987857b319362043e95f5353c0535c1f58eec5336fdfcf626430af7def58"
+
+ [[package]]
++name = "relative-path"
++version = "2.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "efd67dfe9799ae99114bb9b722150079d2b907a178d66492f4402df6b84f4d68"
++dependencies = [
++ "serde_core",
++]
++
++[[package]]
+ name = "renderdoc-sys"
+ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -3114,6 +3142,35 @@
+ checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+ [[package]]
++name = "rquickjs"
++version = "0.15.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb"
++dependencies = [
++ "rquickjs-core",
++]
++
++[[package]]
++name = "rquickjs-core"
++version = "0.15.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "4e1d41096cc0f517c0549e590c4aeca7ddde905b5e8db4a30b184210378f5bc5"
++dependencies = [
++ "hashbrown 0.17.2",
++ "relative-path",
++ "rquickjs-sys",
++]
++
++[[package]]
++name = "rquickjs-sys"
++version = "0.15.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
++dependencies = [
++ "cc",
++]
++
++[[package]]
+ name = "rustc-hash"
+ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -4119,7 +4176,7 @@
+  "cfg-if",
+  "cfg_aliases",
+  "document-features",
+- "hashbrown",
++ "hashbrown 0.16.1",
+  "log",
+  "portable-atomic",
+  "profiling",
+@@ -4144,7 +4201,7 @@
+  "bytemuck",
+  "cfg_aliases",
+  "document-features",
+- "hashbrown",
++ "hashbrown 0.16.1",
+  "indexmap",
+  "log",
+  "naga",
+@@ -4605,7 +4662,7 @@
+ checksum = "bb59e6a1a1e0a88e15f870621fa98e8a840f736db8d852ff4e254d76dc75fe26"
+ dependencies = [
+  "ahash",
+- "hashbrown",
++ "hashbrown 0.16.1",
+  "log",
+  "x11rb",
+  "xim-ctext",
+--- a/meson.build
++++ b/meson.build
+@@ -54,7 +54,7 @@
+
+   cargo_build = custom_target('cargo-build',
+     command: ['sh', '-c', '"$@" && touch "@OUTPUT@"', '_',
+-              cargo, 'build'] + cargo_args + cargo_packages,
++              cargo, 'build', '--locked'] + cargo_args + cargo_packages,
+     output: 'cargo-build.stamp',
+     build_always_stale: true,
+     console: true,
+--- a/res/default_config.yaml
++++ b/res/default_config.yaml
+@@ -8,6 +8,7 @@
+ log:
+   global_level: DEBUG
+ engine:
++  auto_hangul_en: false
+   translation_layer: null
+   default_category: Latin
+   global_category_state: false
+--- a/src/engine/config/src/lib.rs
++++ b/src/engine/config/src/lib.rs
+@@ -138,6 +138,7 @@
+ #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+ #[cfg_attr(feature = "serde", serde(default))]
+ pub struct EngineConfig {
++    pub auto_hangul_en: bool,
+     pub translation_layer: Option<PathBuf>,
+     pub default_category: InputCategory,
+     pub global_category_state: bool,
+@@ -153,6 +154,7 @@
+ impl Default for EngineConfig {
+     fn default() -> Self {
+         Self {
++            auto_hangul_en: false,
+             translation_layer: None,
+             latin: LatinConfig::default(),
+             hangul: HangulConfig::default(),
+--- a/src/engine/core/Cargo.toml
++++ b/src/engine/core/Cargo.toml
+@@ -16,6 +16,8 @@
+ serde_yaml = "0.9"
+ parking_lot = "0.12"
+ fontdb = { version = "0.23", features = ["fontconfig"] }
++rquickjs = { version = "0.15.0", default-features = false, features = ["parallel"] }
++rustix = { version = "1", features = ["termios", "process", "fs"] }
+
+ [target.'cfg(unix)'.dependencies]
+ xdg = "3.0"
+--- a/src/engine/core/src/config.rs
++++ b/src/engine/core/src/config.rs
+@@ -5,6 +5,7 @@
+
+ /// Preprocessed engine config
+ pub struct Config {
++    pub auto_hangul_en: bool,
+     pub translation_layer: Option<KeyMap<Key>>,
+     pub default_category: InputCategory,
+     pub global_category_state: bool,
+@@ -50,6 +51,7 @@
+         let translation_layer = None;
+
+         Self {
++            auto_hangul_en: engine.auto_hangul_en,
+             translation_layer: translation_layer,
+             default_category: engine.default_category,
+             global_category_state: engine.global_category_state,
+--- a/src/engine/core/src/lib.rs
++++ b/src/engine/core/src/lib.rs
+@@ -1,3 +1,4 @@
++mod auto_hangul;
+ mod config;
+ mod os;
+
+@@ -79,6 +80,13 @@
+     }
+
+     fn try_hotkey<'c>(&self, key: Key, config: &'c Config) -> Option<Hotkey> {
++        // Cancel an active automatic composition before applying Esc's Latin shortcut.
++        if config.auto_hangul_en && self.category() == InputCategory::Hangul
++            && self.engine_impl.mode.is_none() && self.engine_impl.has_preedit()
++            && key == Key::normal(KeyCode::Esc)
++        {
++            return None;
++        }
+         if let Some(mode) = self.engine_impl.mode {
+             config.mode_hotkeys[mode]
+                 .iter()
+@@ -247,7 +255,7 @@
+     category: InputCategory,
+     mode: Option<InputMode>,
+     latin_engine: LatinEngine,
+-    hangul_engine: HangulEngine,
++    hangul_engine: Box<dyn InputEngineBackend<ConfigData = config::HangulData> + Send + Sync>,
+     #[cfg(feature = "hanja")]
+     hanja_mode: HanjaMode,
+     #[cfg(feature = "math")]
+@@ -262,10 +270,14 @@
+             category: config.default_category,
+             mode: None,
+             latin_engine: LatinEngine::new(config.preferred_direct),
+-            hangul_engine: HangulEngine::new(
+-                config.hangul_data.word_commit(),
+-                config.hangul_data.preedit_johab(),
+-            ),
++            hangul_engine: if config.auto_hangul_en {
++                Box::new(auto_hangul::AutoHangul::default())
++            } else {
++                Box::new(HangulEngine::new(
++                    config.hangul_data.word_commit(),
++                    config.hangul_data.preedit_johab(),
++                ))
++            },
+             #[cfg(feature = "hanja")]
+             hanja_mode: HanjaMode::new(),
+             #[cfg(feature = "math")]
+--- a/src/engine/capi/src/lib.rs
++++ b/src/engine/capi/src/lib.rs
+@@ -133,6 +133,12 @@
+     engine.remove_preedit();
+ }
+
++/// Whether the optional automatic Hangul backend is enabled.
++#[no_mangle]
++pub extern "C" fn kime_config_auto_hangul_en(config: &Config) -> bool {
++    config.auto_hangul_en
++}
++
+ /// Reset engine state
+ #[no_mangle]
+ pub extern "C" fn kime_engine_reset(engine: &mut InputEngine) {
+@@ -159,7 +165,13 @@
+ #[cfg(unix)]
+ #[no_mangle]
+ pub extern "C" fn kime_config_load() -> *mut Config {
+-    let config = load_engine_config_from_config_dir().unwrap_or_default();
++    let mut config = load_engine_config_from_config_dir().unwrap_or_default();
++    // The per-application launcher must not rewrite the user's Kime config.
++    if std::env::var("KIME_AUTO_HANGUL_EN").as_deref() == Ok("1") {
++        config.auto_hangul_en = true;
++        config.default_category = InputCategory::Hangul;
++        config.global_category_state = false;
++    }
+     Box::into_raw(Box::new(config))
+ }
+
+--- a/src/frontends/gtk3/src/immodule.c
++++ b/src/frontends/gtk3/src/immodule.c
+@@ -95,13 +95,6 @@
+     return;
+   }
+
+-// hide commit string when not debug
+-#ifdef DEBUG
+-  debug("commit(%zu): `%s`", ctx->buf.len, ctx->buf.ptr);
+-#else
+-  debug("commit(%zu)", ctx->buf.len);
+-#endif
+-
+   g_signal_emit(ctx, ctx->signals.commit, 0, ctx->buf.ptr);
+
+   // clear commit buffer
+@@ -129,6 +122,10 @@
+   }
+
+   if (ret & KimeInputResult_HAS_COMMIT) {
++    // GtkEntry must discard the old preedit cursor before inserting a word.
++    if (ctx->preedit_visible && !key_ret.has_preedit && kime_config_auto_hangul_en(ctx->config)) {
++      update_preedit(ctx);
++    }
+     str_buf_set_str(&ctx->buf, kime_engine_commit_str(ctx->engine));
+     commit(ctx);
+     kime_engine_clear_commit(ctx->engine);
+@@ -210,10 +207,6 @@
+   KimeInputResult ret =
+       kime_engine_press_key(ctx->engine, ctx->config, code, numlock, state);
+
+-#if DEBUG
+-  debug("(%d, %d, %d)", code, state, ret);
+-#endif
+-
+   return process_input_result(ctx, ret);
+ }
+
+@@ -237,6 +230,36 @@
+   GdkDevice* device = gdk_event_get_device((GdkEvent*)key);
+ #endif
+
++  if (kime_config_auto_hangul_en(ctx->config)) {
++    GtkInputPurpose purpose;
++    GtkInputHints hints;
++    g_object_get(im, "input-purpose", &purpose, "input-hints", &hints, NULL);
++    gboolean hidden = purpose == GTK_INPUT_PURPOSE_PASSWORD || purpose == GTK_INPUT_PURPOSE_PIN;
++#if GTK_CHECK_VERSION(4, 0, 0)
++    hidden |= (hints & GTK_INPUT_HINT_PRIVATE) != 0;
++    if (GTK_IS_TEXT(ctx->widget))
++      hidden |= !gtk_text_get_visibility(GTK_TEXT(ctx->widget));
++#endif
++    // Some entries mask their text without setting the password purpose.
++    if (GTK_IS_ENTRY(ctx->widget))
++      hidden |= !gtk_entry_get_visibility(GTK_ENTRY(ctx->widget));
++    if (hidden) {
++      kime_engine_reset(ctx->engine);
++      update_preedit(ctx);
++      // GtkEntry needs a commit signal even for unconverted printable keys.
++      if (!(state & NOT_ENGLISH_MASK)) {
++        gunichar ch = gdk_keyval_to_unicode(keyval);
++        if (ch && !g_unichar_iscntrl(ch)) {
++          gchar raw[7] = {0};
++          g_unichar_to_utf8(ch, raw);
++          g_signal_emit(ctx, ctx->signals.commit, 0, raw);
++          return TRUE;
++        }
++      }
++      return FALSE;
++    }
++  }
++
+   // delayed event
+   if (state & HANDLED_MASK) {
+     // preedit change can't mixed with commit
+@@ -328,8 +351,11 @@
+     g_object_unref(ctx->widget);
+   }
+   if (widget) {
++    // GTK 4 removed button-press-event. GtkText resets its IM context itself.
++#if !GTK_CHECK_VERSION(4, 0, 0)
+     g_signal_connect(widget, "button-press-event",
+                      (GCallback)client_button_press, ctx);
++#endif
+     g_object_ref(widget);
+   }
+   ctx->widget = widget;
+--- a/src/frontends/qt5/src/input_context.cc
++++ b/src/frontends/qt5/src/input_context.cc
+@@ -2,6 +2,7 @@
+
+ #include <QMetaEnum>
+ #include <QtGui/QGuiApplication>
++#include <QtGui/QInputMethod>
+ #include <QtGui/QKeyEvent>
+ #include <QtGui/QTextCharFormat>
+
+@@ -60,6 +61,14 @@
+     return false;
+   }
+
++  if (kime::kime_config_auto_hangul_en(this->config)) {
++    auto hints = QInputMethod::queryFocusObject(Qt::ImHints, QVariant()).toUInt();
++    if (hints & (Qt::ImhHiddenText | Qt::ImhSensitiveData)) {
++      kime::kime_engine_reset(this->engine);
++      return false;
++    }
++  }
++
+   auto keyevent = static_cast<const QKeyEvent *>(event);
+   auto modifiers = keyevent->modifiers();
+
+--- a/src/frontends/qt5/src/plugin.hpp
++++ b/src/frontends/qt5/src/plugin.hpp
+@@ -7,7 +7,7 @@
+ #include <qpa/qplatforminputcontextplugin_p.h>
+
+ #ifndef KIME_QT_IID
+-#define KIME_QT_IID "org.qt-project.Qt.QPlatformInputContextFactoryInterface"
++#define KIME_QT_IID QPlatformInputContextFactoryInterface_iid
+ #endif
+
+ class KimePlatformInputContextPlugin : public QPlatformInputContextPlugin {
+--- a/src/frontends/wayland/src/state.rs
++++ b/src/frontends/wayland/src/state.rs
+@@ -82,6 +82,8 @@
+     mod_state: ModifierState,
+     numlock: bool,
+     engine_ready: bool,
++    private_input: bool,
++    pending_private_input: bool,
+     serial: u32,
+     timer: TimerFd,
+     repeat_state: Option<(RepeatInfo, PressState)>,
+@@ -95,6 +97,16 @@
+ }
+
+ impl AppState {
++    fn apply_content_type(&mut self) {
++        self.private_input = self.config.auto_hangul_en && self.pending_private_input;
++        if self.private_input {
++            self.engine.reset();
++            if let Some((_, press)) = &mut self.repeat_state {
++                *press = PressState::NotPressing;
++            }
++        }
++    }
++
+     pub fn new(_conn: &Connection) -> Self {
+         let config = load_engine_config_from_config_dir().unwrap_or_default();
+         let timer = TimerFd::new().expect("Initialize timer");
+@@ -105,6 +117,8 @@
+             mod_state: ModifierState::empty(),
+             numlock: false,
+             engine_ready: true,
++            private_input: false,
++            pending_private_input: false,
+             serial: 0,
+             timer,
+             // For v1, provide default repeat info since older protocols might not provide it
+@@ -310,7 +324,6 @@
+             };
+
+             if !*is_repeating && should_start_repeat {
+-                log::trace!("Start repeating {}", key);
+                 let interval = Duration::from_secs_f64(1.0 / info.rate as f64);
+                 self.timer.set_timeout_interval(interval, interval)?;
+                 *is_repeating = true;
+@@ -541,9 +554,18 @@
+         _conn: &Connection,
+         _qh: &QueueHandle<Self>,
+     ) {
+-        log::trace!("input_method_v2 event: {:?}", event);
+         match event {
++            zwp_input_method_v2::Event::ContentType { hint, purpose } => {
++                use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::{
++                    ContentHint, ContentPurpose,
++                };
++                state.pending_private_input = matches!(purpose,
++                    WEnum::Value(ContentPurpose::Password | ContentPurpose::Pin))
++                    || matches!(hint, WEnum::Value(h) if h.intersects(
++                        ContentHint::HiddenText | ContentHint::SensitiveData));
++            }
+             zwp_input_method_v2::Event::Activate => {
++                state.pending_private_input = false;
+                 if let Some(ref mut im_state) = state.im_v2 {
+                     im_state.pending_activate = true;
+                 }
+@@ -558,6 +580,7 @@
+                 state.should_exit = true;
+             }
+             zwp_input_method_v2::Event::Done => {
++                state.apply_content_type();
+                 state.serial += 1;
+
+                 let (should_activate, should_deactivate) = {
+@@ -641,7 +664,7 @@
+                     .map(|s| s.grab_activate)
+                     .unwrap_or(false);
+
+-                if is_pressed && grab_activate {
++                if is_pressed && grab_activate && !state.private_input {
+                     let hwcode = (key + 8) as u16;
+                     if let Some(code) = KeyCode::from_hardware_code(hwcode, state.numlock) {
+                         let ret = state
+@@ -753,6 +776,8 @@
+     ) {
+         match event {
+             zwp_input_method_v1::Event::Activate { id: im_ctx } => {
++                state.pending_private_input = false;
++                state.apply_content_type();
+                 log::trace!("input_method_v1: Activate");
+                 state.engine.update_layout_state().ok();
+                 if !state.engine_ready && state.engine.check_ready() {
+@@ -811,7 +836,16 @@
+         _qh: &QueueHandle<Self>,
+     ) {
+         match event {
++            zwp_input_method_context_v1::Event::ContentType { hint, purpose } => {
++                // v1 sends untyped values from zwp_text_input_v1.
++                use wayland_protocols::wp::text_input::zv1::client::zwp_text_input_v1::{
++                    ContentHint, ContentPurpose,
++                };
++                state.pending_private_input = purpose == ContentPurpose::Password as u32
++                    || hint & (ContentHint::HiddenText | ContentHint::SensitiveData).bits() != 0;
++            }
+             zwp_input_method_context_v1::Event::CommitState { serial } => {
++                state.apply_content_type();
+                 state.serial = serial;
+             }
+             _ => {}
+@@ -862,7 +896,7 @@
+                     .map(|s| s.grab_activate)
+                     .unwrap_or(false);
+
+-                if is_pressed && grab_activate {
++                if is_pressed && grab_activate && !state.private_input {
+                     let hwcode = (key + 8) as u16;
+                     if let Some(code) = KeyCode::from_hardware_code(hwcode, state.numlock) {
+                         let ret = state
+--- a/src/frontends/xim/src/handler.rs
++++ b/src/frontends/xim/src/handler.rs
+@@ -130,7 +130,11 @@
+         if let Some(pe) = user_ic.user_data.pe.as_mut() {
+             // Draw in server (already have pe_window)
+             let pe = self.preedit_windows.get_mut(pe).unwrap();
+-            pe.set_preedit(user_ic.user_data.engine.preedit_str());
++            pe.set_preedit(
++                server.conn(),
++                user_ic.user_data.engine.preedit_str(),
++                self.config.auto_hangul_en,
++            )?;
+             pe.refresh(server.conn())?;
+         } else {
+             // Draw in server
+@@ -142,7 +146,11 @@
+                 self.screen_num,
+             )?;
+
+-            pe.set_preedit(user_ic.user_data.engine.preedit_str());
++            pe.set_preedit(
++                server.conn(),
++                user_ic.user_data.engine.preedit_str(),
++                self.config.auto_hangul_en,
++            )?;
+             user_ic.user_data.pe = Some(pe.window());
+
+             self.preedit_windows.insert(pe.window(), pe);
+@@ -254,8 +262,10 @@
+             show_preedit_window = false;
+         }
+
+-        // Don't show preedit window on Xwayland see #137
+-        if !cfg!(debug_assertions)
++        // Keep upstream's XWayland policy (#137) for the stock backend.
++        // Automatic composition holds the entire word until a boundary.
++        if !self.config.auto_hangul_en
++            && !cfg!(debug_assertions)
+             && std::env::var("XDG_SESSION_TYPE")
+                 .map(|v| v == "wayland")
+                 .unwrap_or(false)
+@@ -334,7 +344,6 @@
+             return Ok(false);
+         }
+
+-        log::trace!("{:?}", xev);
+
+         let mut state = ModifierState::empty();
+
+@@ -369,7 +378,7 @@
+                 .press_key(Key::new(keycode, state), &self.config);
+             self.process_input_result(server, user_ic, ret)
+         } else {
+-            log::warn!("Unknown hardware keycode: {}", xev.detail);
++            log::warn!("Unknown hardware keycode");
+             return Ok(false);
+         }
+     }
+--- a/src/frontends/xim/src/pe_window.rs
++++ b/src/frontends/xim/src/pe_window.rs
+@@ -8,7 +8,8 @@
+ use x11rb::{
+     connection::Connection,
+     protocol::xproto::{
+-        AtomEnum, ConfigureNotifyEvent, ConnectionExt as _, CreateGCAux, CreateWindowAux,
++        AtomEnum, ConfigureNotifyEvent, ConfigureWindowAux, ConnectionExt as _, CreateGCAux,
++        CreateWindowAux,
+         EventMask, ExposeEvent, ImageFormat, PropMode, WindowClass, EXPOSE_EVENT,
+     },
+     wrapper::ConnectionExt as _,
+@@ -18,6 +19,9 @@
+     preedit_window: NonZeroU32,
+     preedit: String,
+     gc: u32,
++    popup_x: i16,
++    screen_width: u32,
++    requested_width: u32,
+     text_pos: (u32, u32),
+     text_scale: PxScale,
+     font: FontArc,
+@@ -101,6 +105,9 @@
+             preedit: String::with_capacity(10),
+             gc,
+             font,
++            popup_x: pos.0,
++            screen_width: screen.width_in_pixels.into(),
++            requested_width: size.0.into(),
+             text_pos: ((font_size * 0.36) as _, (font_size * 0.36) as _),
+             text_scale: PxScale::from(font_size),
+             image_buffer: ImageBuffer::new(size.0 as _, size.1 as _),
+@@ -123,7 +130,6 @@
+         const BACKGROUND: Bgra = Bgra([255, 255, 255, 255]);
+         const FOREGROUND: Bgra = Bgra([0, 0, 0, 255]);
+
+-        log::trace!("Redraw: {}", self.preedit);
+
+         let rect = imageproc::rect::Rect::at(0, 0)
+             .of_size(self.image_buffer.width(), self.image_buffer.height());
+@@ -190,9 +196,31 @@
+         Ok(())
+     }
+
+-    pub fn set_preedit(&mut self, s: &str) {
++    pub fn set_preedit(
++        &mut self,
++        conn: &impl Connection,
++        s: &str,
++        auto_hangul_en: bool,
++    ) -> Result<(), xim::ServerError> {
+         self.preedit.clear();
+         self.preedit.push_str(s);
++        if auto_hangul_en {
++            // A whole word can be wider than Kime's one-syllable popup.
++            // ConfigureNotify resizes the drawing buffer asynchronously.
++            let (text_width, _) = imageproc::drawing::text_size(self.text_scale, &self.font, s);
++            let width = (text_width + 2 * self.text_pos.0)
++                .max(self.image_buffer.height())
++                .min(self.screen_width);
++            if width != self.requested_width {
++                let x = i32::from(self.popup_x).clamp(0, (self.screen_width - width) as i32);
++                conn.configure_window(
++                    self.window().get(),
++                    &ConfigureWindowAux::new().x(x).width(width),
++                )?;
++                self.requested_width = width;
++            }
++        }
++        Ok(())
+     }
+ }
+
+--- a/src/frontends/xim/src/main.rs
++++ b/src/frontends/xim/src/main.rs
+@@ -9,6 +9,9 @@
+
+ fn main() {
+     kime_version::cli_boilerplate!((),);
++    // Protocol crates can trace raw events, including unconverted keys.
++    // Respect quieter levels but never include debug or trace payloads.
++    log::set_max_level(log::max_level().min(log::LevelFilter::Info));
+
+     let config = kime_engine_core::load_engine_config_from_config_dir().unwrap_or_default();
+
+@@ -42,7 +45,5 @@
+                     ..
+                 }) => {}
+-                e => {
+-                    log::trace!("Unfiltered event: {:?}", e);
+-                }
++                _ => {}
+             },
+             Err(err) => {
+--- a/src/frontends/wayland/src/main.rs
++++ b/src/frontends/wayland/src/main.rs
+@@ -4,6 +4,9 @@
+
+ fn main() {
+     kime_version::cli_boilerplate!((),);
++    // Protocol crates can trace raw events, including unconverted keys.
++    // Respect quieter levels but never include debug or trace payloads.
++    log::set_max_level(log::max_level().min(log::LevelFilter::Info));
+
+     let conn = Connection::connect_to_env().expect("Failed to connect wayland display");
+     let display = conn.display();

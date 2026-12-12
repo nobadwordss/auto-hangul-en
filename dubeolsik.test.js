@@ -442,3 +442,203 @@ test("수량·단위 및 짧은 소문자 약어와 뒤따르는 한국어", () 
     assert.equal(candidate(Array.from(word, encode).join("")).text, word);
   }
 });
+
+test("짧은 기술 용어의 대소문자, 한글 조사와 명사, 인접한 숫자", () => {
+  for (const word of ["gpt", "GPT", "Gpt", "ChatGPT", "gpt는", "gpt가", "gpt로", "gpt를", "gpt에서",
+    "gpt한테서", "gpt랑도", "gpt입니다", "gpt모델에서", "gpt버전을", "api가", "ai도", "mcp는",
+    "gitlab으로", "GitLab에서", "OpenAI의", "llm으로", "cli를", "rpc", "smtp", "flatpak"]) {
+    const session = new TypingSession();
+    const steps = typeShifted(session, keysOf(word));
+    assert.equal(steps.at(-1).text, word, word);
+    assert.equal(session.press("space").commit, word, word);
+  }
+  for (const text of ["오늘 gpt 사용", "gpt-4o", "gpt5", "gpt가 맞아요", "git rm", "sudo dnf", "sudo cp"]) {
+    assert.equal(typeInto(new TypingSession(), text + " "), text + " ");
+  }
+});
+
+test("gpt와 헷을 F2로 교정하고 한국어가 이어지면 다시 판별", () => {
+  const s = new TypingSession();
+  typeInto(s, "gpt");
+  assert.equal(s.press("toggle").text, "헷");
+  assert.equal(s.press("toggle").text, "gpt");
+  s.reset();
+  typeInto(s, "gpt");
+  assert.equal(s.press("space", 0).commit, "gpt ");
+  const previous = s.press("toggle", 4, "gpt ");
+  assert.equal(previous.remove, 4);
+  assert.equal(previous.commit, "헷 ");
+  for (const word of ["헷갈려", "헷갈린다", "헷갈립니다", "헷갈렸어요", "헤매다", "그", "이", "유", "신", "울"]) {
+    assert.equal(typeInto(new TypingSession(), word + " "), word + " ");
+  }
+  assert.equal(typeInto(new TypingSession(), "sudo. 그 "), "sudo. 그 ");
+});
+
+test("한 어절 안의 여러 영문 구간과 한글 연결부를 함께 판정", () => {
+  for (const word of [
+    "한글gpt도", "한글gpt버전", "gpt사용법", "gpt가헷갈려요", "ai기반서비스",
+    "새API키와SDK설정", "한글과English혼용", "서울KTX역", "Qt기반GTK앱",
+    "gpt와claude를", "한글gpt와ai를", "한글chatgpt와openai를", "영어test와code를",
+    "GitHub에서PR을", "macOS에서iOS로", "API와SDK", "한글SDK와API및CLI를",
+  ]) {
+    const session = new TypingSession();
+    const keys = keysOf(word);
+    assert.equal(candidate(keys).text, word);
+    assert.equal(typeShifted(session, keys).at(-1).text, word);
+    assert.equal(session.press("space", 0).commit, word + " ");
+  }
+  const keys = keysOf("한글SDK와API및CLI를");
+  const spans = candidate(keys).englishSpans;
+  assert.deepEqual(spans.map(({ start, length }) => keys.slice(start, start + length)), ["SDK", "API", "CLI"]);
+  const s = new TypingSession();
+  typeInto(s, keys);
+  assert.equal(s.press("toggle").text, keys);
+  assert.equal(s.press("toggle").text, compose(keys));
+  assert.equal(s.press("toggle").text, "한글SDK와API및CLI를");
+});
+
+test("혼용 판정이 받침, 쌍자음, 영문 식별자를 침범하지 않음", () => {
+  for (const word of ["생산비", "공공단체", "싸안아", "글쎄", "헷갈립니다", "헷갈려요",
+    "toJSON", "GitHub", "OpenAI", "GitLab", "clientele", "cosmos", "downtime", "chrome"]) {
+    assert.equal(candidate(keysOf(word)).text, word);
+  }
+});
+
+test("Shift+F2는 조합 중에만 다른 한영 경계를 순환하고 원래 후보로 복귀", () => {
+  const s = new TypingSession();
+  const keys = keysOf("한글abc를");
+  const cycle = () => s.press("toggle", -1, "", true);
+  const original = typeShifted(s, keys).at(-1).text;
+  const first = cycle();
+  assert.equal(first.text, "한글abc를");
+  assert.equal(first.forced, true);
+  assert.match(first.hint, /Shift\+F2/);
+  const seen = new Set([first.text]);
+  for (let i = 0; i < 5; i++) {
+    const next = cycle();
+    if (!next.forced) break;
+    assert.ok(!seen.has(next.text));
+    seen.add(next.text);
+  }
+  assert.equal(s.currentWord().text, original);
+  cycle();
+  assert.equal(s.press("toggle").text, keys);
+  assert.equal(cycle().text, first.text);
+  const space = s.press("space", 0);
+  assert.equal(space.commit + (space.handled ? "" : " "), "한글abc를 ");
+  assert.equal(s.previousLength, 0);
+  assert.equal(s.press("break").commit, "");
+  typeInto(s, "go");
+  assert.equal(s.press("space", 0).commit, "go ");
+  const idle = s.press("toggle", 3, "go ", true);
+  assert.equal(idle.handled, false);
+  assert.equal(idle.commit, "");
+  assert.equal(idle.remove, undefined);
+});
+
+test("민감 입력 전환 시 조합과 교정 기록은 해당 입력란에서만 초기화된다", () => {
+  const other = new TypingSession();
+  typeInto(other, "한글");
+  for (const mode of ["space", "toggle", "boundary"]) {
+    const s = new TypingSession();
+    typeInto(s, "go");
+    assert.equal(s.press("space", 0).commit, "go ");
+    assert.equal(s.previousLength, 3);
+    if (mode !== "space") {
+      typeInto(s, "rkz");
+      assert.ok(s.press("toggle", -1, "", mode === "boundary").forced);
+    }
+    s.reset();
+    assert.deepEqual(s, new TypingSession());
+    const retry = s.press("toggle", 3, "go ");
+    assert.equal(retry.handled, false);
+    assert.equal(retry.remove, undefined);
+    assert.equal(retry.commit, "");
+    assert.equal(s.press("break").commit, "");
+  }
+  assert.equal(other.press("break").commit, "한글");
+});
+
+test("경계 선택 후 확정, 추가 입력, 삭제와 취소", () => {
+  for (const key of ["boundary", "break", "escape", "backspace", "s"]) {
+    const s = new TypingSession();
+    const keys = keysOf("한글abc를");
+    typeInto(s, keys);
+    s.press("toggle", -1, "", true);
+    const result = s.press(key);
+    assert.equal(result.forced, false);
+    if (key === "backspace" || key === "s") {
+      const fresh = new TypingSession();
+      const edited = key === "s" ? keys + key : keys.slice(0, -1);
+      assert.equal(result.text, typeShifted(fresh, edited).at(-1).text);
+    } else {
+      assert.equal(result.commit, key === "escape" ? "" : "한글abc를");
+      assert.equal(s.press("break").commit, "");
+    }
+  }
+  const short = new TypingSession();
+  typeInto(short, "go");
+  assert.equal(short.press("toggle").text, "해");
+  assert.equal(short.press("toggle", -1, "", true).text, "해");
+  const long = new TypingSession();
+  const keys = "API".repeat(32);
+  typeInto(long, keys);
+  assert.equal(long.press("toggle", -1, "", true).forced, false);
+  assert.equal(long.press("break").commit, keys);
+});
+
+test("첫 자모부터 조합 중인 글자와 확정할 글자를 구분", () => {
+  for (const [word, steps] of [
+    ["ㅇㅇ맞아", ["d", "ㅇㅇ", "ㅇㅇㅁ", "ㅇㅇ마", "ㅇㅇ맞", "ㅇㅇ맞ㅇ", "ㅇㅇ맞아"]],
+    ["아ㅋㅋㅠㅠ", ["d", "아", "아ㅋ", "아ㅋㅋ", "아ㅋㅋㅠ", "아ㅋㅋㅠㅠ"]],
+    ["응ㅇㅇ", ["d", "으", "응", "응ㅇ", "응ㅇㅇ"]],
+    ["ㄱㄱ하자", ["r", "ㄱㄱ", "ㄱㄱㅎ", "ㄱㄱ하", "ㄱㄱ핮", "ㄱㄱ하자"]],
+  ]) {
+    const s = new TypingSession();
+    const keys = keysOf(word);
+    assert.deepEqual(typeShifted(s, keys).map(x => x.text), steps);
+    assert.equal(s.press("backspace").text, steps.at(-2));
+    assert.equal(s.press(keys.at(-1)).text, word);
+    assert.equal(s.press("space", 0).commit, word + " ");
+    assert.equal(s.press("break").commit, "");
+  }
+});
+
+test("채팅 자모와 받침은 Shift+F2로 양방향 교정하고, F2는 영문 전환을 유지", () => {
+  for (const [automatic, alternative] of [
+    ["아ㅋ", "앜"], ["미안ㅠ", "미아뉴"], ["ㅠㅅㅠ", "ㅠ슈"],
+  ]) {
+    const s = new TypingSession();
+    const keys = keysOf(automatic);
+    assert.equal(typeShifted(s, keys).at(-1).text, automatic);
+    const selected = s.press("toggle", -1, "", true);
+    assert.equal(selected.text, alternative);
+    assert.equal(selected.forced, true);
+    assert.equal(s.press("break").commit, alternative);
+    typeInto(s, keys);
+    assert.equal(s.press("toggle").text, keys);
+    assert.equal(s.press("toggle").text, automatic);
+    assert.equal(s.press("space", 0).commit, automatic + " ");
+    assert.equal(s.press("toggle", automatic.length + 1, automatic + " ").commit, keys + " ");
+  }
+});
+
+test("한글 다음의 감정 표현과 영문 약어, 단위, 기술 용어 구분", () => {
+  for (const text of ["안녕 ㅠㅜ", "안녕 ㅜㅠ", "안녕 ㅋㅎ", "안녕 ㅎㅋ", "32 mm", "이십오kg",
+    "ss에서", "dd에서", "gptㅋㅋ", "GitHubㅎㅎ", "chatgptㅠㅠ", "부엌에서", "들녘에"]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+  for (const raw of ["nb", "bn", "gz", "trench", "trendy", "throb", "run", "airless", "size", "ssh", "ssd"]) {
+    assert.equal(candidate(raw).text, raw);
+  }
+});
+
+test("조합 미리보기가 영문 확정과 다를 때도 자모 경계 선택", () => {
+  const s = new TypingSession();
+  const steps = typeShifted(s, "rkz");
+  assert.equal(steps.at(-1).text, "갘");
+  assert.equal(s.press("toggle", -1, "", true).text, "가ㅋ");
+  assert.equal(s.press("boundary").commit, "가ㅋ");
+  assert.equal(s.press("break").commit, "");
+});

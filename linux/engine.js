@@ -7,6 +7,8 @@ imports.searchPath.unshift(GLib.path_get_dirname(imports.system.programPath));
 const { Dubeolsik } = imports.dubeolsik;
 
 const mod = IBus.ModifierType;
+// Older GJS bindings may not name the newer D-Bus hint yet.
+const hiddenText = IBus.InputHints.HIDDEN_TEXT ?? (1 << 12);
 const shortcuts = mod.CONTROL_MASK | mod.MOD1_MASK | mod.MOD3_MASK | mod.MOD4_MASK |
     mod.MOD5_MASK | mod.SUPER_MASK | mod.META_MASK | mod.HYPER_MASK;
 const modifiers = new Set([IBus.KEY_Shift_L, IBus.KEY_Shift_R, IBus.KEY_Caps_Lock]);
@@ -123,7 +125,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     vfunc_set_content_type(purpose, hints) {
         this.privateField = purpose === IBus.InputPurpose.PASSWORD || purpose === IBus.InputPurpose.PIN ||
-            Boolean(hints & (IBus.InputHints.PRIVATE | IBus.InputHints.HIDDEN_TEXT));
+            Boolean(hints & (IBus.InputHints.PRIVATE | hiddenText));
         if (this.privateField) this.vfunc_reset();
         if (this.terminal !== (purpose === IBus.InputPurpose.TERMINAL)) {
             this.vfunc_reset();

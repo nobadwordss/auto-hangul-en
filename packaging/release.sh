@@ -17,6 +17,20 @@ cat > notes.md <<NOTES
 - 입력 중이나 공백을 한 번 누른 직후 **F2**로 다른 후보를 선택할 수 있습니다.
 - **Shift+Space**로 공백 없이 현재 구간을 확정할 수 있습니다.
 
+NOTES
+if [[ $version == 1.0.1 ]]; then
+    cat >> notes.md <<'CHANGE'
+**입력 보호** · Fcitx 5에서 민감 입력으로 전환하면 조합 중인 글자와 F2 교정 기록을 지웁니다. v1.0.0에서는 일반 입력으로 돌아온 뒤 전환 전에 입력한 글자가 뒤늦게 확정될 수 있었습니다. 소스 설치용 IBus GJS 엔진의 숨김 입력 감지도 보강했습니다.
+
+- `gpt`, `gpt가`, `헷갈려요`와 `한글API와SDK를`처럼 한영이 섞인 단어의 판별을 개선했습니다. 단독으로 입력한 `go`는 영문을 우선하며, ‘해’는 F2로 선택할 수 있습니다.
+- `영화ㅋ`, `미안ㅠ`, `gptㅋㅋ`처럼 자모를 붙여 쓸 수 있습니다.
+- 공백을 누르기 전에 **Shift+F2**를 누르면 한영 경계나 받침과 자모를 나누는 위치를 바꿀 수 있습니다.
+- Kime 3.2.0 실험판은 소스와 빌드 안내로 제공합니다. 아래 설치 파일은 IBus와 Fcitx 5용입니다.
+
+CHANGE
+    printf '[Kime 빌드 안내](%s/blob/v%s/linux/kime/README.md) · [보안 감사 보고서](%s/blob/v%s/docs/security-audit.ko.md)\n\n' "$repo" "$version" "$repo" "$version" >> notes.md
+fi
+cat >> notes.md <<NOTES
 **x86_64(amd64)** 환경에서 배포판과 데스크톱에 맞는 파일 하나를 선택하세요.
 
 | 배포판 | GNOME · IBus | KDE Plasma · Fcitx 5 |

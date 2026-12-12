@@ -8,6 +8,7 @@
 #include <fcitx/inputpanel.h>
 #include <fcitx/instance.h>
 #include <fcitx/surroundingtext.h>
+#include <memory>
 #include <stdexcept>
 #include <string>
 
@@ -100,8 +101,19 @@ public:
         if (!core_load())
             throw std::runtime_error("Auto Hangul: cannot load the typing core");
         instance->inputContextManager().registerProperty("autoHangulState", &states_);
+        // A client can switch a focused field to sensitive input without a
+        // focus-out or even another key. Drop both preedit and F2 history
+        // before the framework changes modes or commits a pending word.
+        privacy_ = instance->watchEvent(
+            EventType::InputContextCapabilityAboutToChange, EventWatcherPhase::PreInputMethod,
+            [this](Event &event) {
+                auto &change = static_cast<CapabilityAboutToChangeEvent &>(event);
+                if (change.newFlags().testAny(CapabilityFlag::PasswordOrSensitive))
+                    change.inputContext()->propertyFor(&states_)->reset();
+            });
     }
     ~Engine() override {
+        privacy_.reset();
         states_.unregister(); // frees every session
         core_unload();
     }
@@ -129,7 +141,8 @@ public:
 
     void deactivate(const InputMethodEntry &, InputContextEvent &event) override {
         State *state = event.inputContext()->propertyFor(&states_);
-        if (event.type() == EventType::InputContextSwitchInputMethod)
+        if (event.type() == EventType::InputContextSwitchInputMethod &&
+            !event.inputContext()->capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive))
             state->commit();
         else
             state->reset();
@@ -138,6 +151,7 @@ public:
 private:
     Instance *instance_;
     FactoryFor<State> states_;
+    std::unique_ptr<HandlerTableEntry<EventHandler>> privacy_;
 };
 
 class Factory : public AddonFactory {
