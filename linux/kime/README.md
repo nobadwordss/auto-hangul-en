@@ -1,23 +1,70 @@
-# Kime에서 한영 자동 입력 사용하기
+# Kime 한영 자동 입력 설치하기
 
-[Riey/kime 3.2.0](https://github.com/Riey/kime/releases/tag/v3.2.0)에 한영 자동 판별 기능을 추가한 **실험용 소스 빌드**입니다. Kime의 한글 모드에서 이 프로젝트의 [공통 판별 엔진](../../dubeolsik.js)을 사용합니다. 기존 Kime 정식판은 이 설정을 지원하지 않습니다.
+**v1.0.2부터 패키지 하나만 설치하면 됩니다.** [Kime 3.2.0](https://github.com/Riey/kime/releases/tag/v3.2.0) 기반 실험판입니다. 기존 Kime가 있어도 되고 없어도 됩니다. 별도 빌드, 설정 파일 편집, 로그아웃이 필요 없습니다.
 
-## 앱 하나에서 먼저 사용하기
+이 패키지는 실행 도구로 연 GTK 3·4 또는 Qt 6 앱과 그 자식 프로세스에만 적용됩니다. 기존 Kime를 덮어쓰거나 로그인 시 데몬을 시작하지 않습니다. 데스크톱 전체의 기본 입력기로 사용하려면 [IBus 또는 Fcitx 5 설치 안내](../../README.md#설치)를 확인하세요.
 
-이 저장소의 최상위 폴더에서 실행합니다. 이미 실행 중인 앱이 창을 재사용하면 새 환경 변수가 적용되지 않을 수 있습니다. 새 프로세스로 실행되는 GTK 앱을 사용하세요.
+## 1. 설치 파일 하나 받기
+
+[정식 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases/tag/v1.0.2)에서 `kime-auto-hangul-en`으로 시작하는 파일을 고르세요. 아래 링크는 모두 x86_64(amd64)용입니다.
+
+| 배포판 | 다운로드 |
+| --- | --- |
+| Fedora 45 | [Kime RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en-1.0.2-1.fc45.x86_64.rpm) |
+| Ubuntu 24.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en_1.0.2-1ubuntu24.04_amd64.deb) |
+| Ubuntu 26.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en_1.0.2-1ubuntu26.04_amd64.deb) |
+| Debian 13 | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en_1.0.2-1debian13_amd64.deb) |
+
+## 2. 설치하기
+
+파일을 받은 폴더에서 터미널을 열고 [서명과 체크섬](../../README.md#설치-전-서명-확인)을 확인한 뒤 해당 명령을 실행하세요. `.asc`는 검증용 서명입니다.
+
+**Fedora 45**
 
 ```sh
-make kime
-linux/kime/run-gtk 4 zenity --entry --text="gksrmf hello 입력 후 공백"
+sudo dnf install ./kime-auto-hangul-en-1.0.2-1.fc45.x86_64.rpm
 ```
 
-GTK 3 앱에서는 아래처럼 첫 인자를 바꿉니다.
+**Ubuntu 24.04·26.04 또는 Debian 13**
 
 ```sh
-linux/kime/run-gtk 3 yad --entry --text="gksrmf hello 입력 후 공백"
+. /etc/os-release
+sudo apt install "./kime-auto-hangul-en_1.0.2-1${ID}${VERSION_ID}_amd64.deb"
 ```
 
-`gksrmf hello`를 입력하고 공백을 누르면 **한글 hello**가 됩니다. 실행 도구는 해당 프로세스와 그 자식 프로세스에만 Kime 모듈과 자동 판별을 지정합니다. 창을 닫으면 기존 앱과 데스크톱 입력 설정은 그대로 유지됩니다. Kime 데몬을 따로 실행할 필요가 없습니다.
+## 3. 첫 입력 확인하기
+
+앱 메뉴에서 **Kime 한영 자동 입력 테스트**를 열거나 터미널에서 다음 명령을 실행하세요.
+
+```sh
+kime-auto-hangul-en
+```
+
+1. 창에 `gksrmf hello`를 붙여넣지 말고 **직접 타이핑**하세요.
+2. 마지막에 **Space**를 한 번 더 누르세요. **한글 hello**가 보이면 성공입니다.
+3. 이어서 `gpt`를 치면 영문이 유지됩니다. 공백을 누르기 전에 **F2**를 누르면 ‘헷’으로 바뀝니다.
+
+이 창은 입력 확인용입니다. 확인을 눌러도 작성한 내용을 파일에 저장하거나 터미널에 출력하지 않습니다.
+
+## 4. 원하는 앱에서 사용하기
+
+`kime-auto-hangul-en` 뒤에 앱에 맞는 `gtk3`, `gtk4`, `qt6` 중 하나와 실행 명령을 붙입니다. 예시 앱은 별도로 설치돼 있어야 합니다.
+
+| 설치된 앱 | 실행 명령 |
+| --- | --- |
+| GNOME 텍스트 편집기 · GTK 4 | `kime-auto-hangul-en gtk4 gnome-text-editor --standalone` |
+| YAD 입력창 · GTK 3 | `kime-auto-hangul-en gtk3 yad --entry` |
+| Kate · Qt 6 | `kime-auto-hangul-en qt6 kate --new` |
+
+이미 열린 앱이 재사용되면 새 설정이 적용되지 않을 수 있습니다. 작업을 저장한 뒤 앱을 완전히 닫고 다시 시도하세요. 일반 앱 메뉴에서 평소처럼 실행하면 원래 입력기를 사용합니다. 데스크톱 전체의 Wayland 입력기, XIM 서버와 Qt 5 플러그인은 이 패키지에 포함되지 않습니다.
+
+> SSH, 자체 입력창 등에서는 비밀번호 입력을 감지하지 못할 수 있습니다. 민감한 값을 입력하기 전에 Latin 모드 또는 일반 키보드로 바꾸세요.
+
+## 제거하기
+
+실행 도구로 연 앱을 종료한 뒤 Fedora에서는 `sudo dnf remove kime-auto-hangul-en`, Ubuntu·Debian에서는 `sudo apt remove kime-auto-hangul-en`을 실행하세요. 기존 Kime 설정 파일은 삭제할 필요가 없습니다.
+
+## 단축키
 
 | 키 | 동작 |
 | --- | --- |
@@ -30,15 +77,84 @@ linux/kime/run-gtk 3 yad --entry --text="gksrmf hello 입력 후 공백"
 
 Kime 엔진에서 커서 앞의 단어를 확인해 교체할 수 없어 공백 뒤 F2 교정은 지원하지 않습니다. 자동 판별 모드는 두벌식과 QWERTY 기준입니다.
 
-## 빌드 준비
+## 잘 안 될 때
 
-Linux에서 최근 버전의 Rust와 Cargo, C/C++ 컴파일러, libclang, Make, Meson 1.1 이상, Ninja, pkg-config, curl, patch, tar, sha256sum, flock, libxkbcommon 개발 파일, 사용할 GTK 버전의 개발 파일과 모듈 캐시 도구가 필요합니다. Qt 플러그인을 빌드하려면 해당 Qt 버전의 개발 파일과 비공개 헤더도 필요합니다. [Kime의 빌드 안내](https://github.com/Riey/kime/blob/v3.2.0/README.ko.md#소스에서-빌드하기)도 참고하세요.
+| 증상 | 확인할 내용 |
+| --- | --- |
+| `kime-auto-hangul-en: command not found` | 다운로드한 패키지를 2단계에서 설치했는지 확인하세요. 실행 파일은 `/usr/bin/kime-auto-hangul-en`입니다. |
+| 소스 빌드 중 `make: *** No rule to make target 'kime'` | 이 프로젝트의 `Makefile`이 있는 폴더인지 확인하세요. Kime 원본 저장소에는 이 빌드 대상이 없습니다. |
+| `Unable to find libclang` 또는 Rust 버전 오류 | [소스 빌드 준비](#준비하기)에 나온 Clang 개발 패키지와 최신 Rust 안정판을 확인한 뒤 `make kime`을 다시 실행하세요. |
+| `Build Kime first` 또는 `Install GTK … development headers` | 소스 빌드용 실행 도구를 사용한 경우입니다. 해당 GTK 개발 패키지를 설치한 뒤 같은 폴더에서 다시 빌드하세요. |
+| `gksrmf`가 그대로 나옴 | 입력창에 커서를 놓고 한/영 키로 Hangul 모드인지 확인하세요. |
+| Esc를 누른 뒤 영어만 입력됨 | [Kime 기본 설정](https://github.com/Riey/kime/blob/v3.2.0/res/default_config.yaml)에서는 조합 중인 글자가 없을 때 Esc가 Latin 모드로 바꿉니다. 한/영 키 또는 오른쪽 Alt를 한 번 누르면 다시 자동 판별합니다. 단축키를 바꿨다면 직접 지정한 전환 키를 쓰세요. |
+| 테스트 창에서는 되지만 다른 앱에서는 안 됨 | 앱이 기존 프로세스를 재사용하면 새 설정이 전달되지 않습니다. 작업을 저장하고 앱을 완전히 종료한 뒤 실행 도구로 다시 여세요. Flatpak·Snap 등 격리된 앱은 호스트의 외부 모듈을 불러오지 못할 수 있습니다. |
 
-첫 빌드에서 Kime 소스와 Cargo 의존성을 내려받습니다. [빌드 스크립트](build.sh)는 소스의 SHA-256을 확인하고 [패치](kime-3.2.0.patch)를 적용한 뒤 잠금 파일에 지정된 버전으로 빌드합니다. 결과는 `build/kime/stage/`에만 설치합니다. 빠른 개발 빌드는 `KIME_PROFILE=debug make kime`으로 실행합니다.
+## 개발자용 소스 빌드
 
-## Kime 설정으로 켜기
+패키지 설치를 마쳤다면 이 절은 건너뛰세요. Kime 소스를 수정하거나 별도 백엔드를 검사하는 경우에만 필요합니다.
 
-이 패치를 포함해 빌드한 Kime를 직접 실행할 때는 기본값이 꺼져 있습니다. `~/.config/kime/config.yaml`의 기존 `engine` 항목에 아래 설정을 합친 뒤 앱과 Kime를 다시 시작하세요. `default_category`는 한글 모드로 시작하려는 경우에만 필요합니다. 위의 앱별 실행 도구는 이 단계를 생략할 수 있습니다.
+### 준비하기
+
+터미널에서 **사용 중인 배포판에 해당하는 명령만** 실행하세요. 관리자 권한은 아래 준비 도구를 설치할 때만 씁니다.
+
+**Fedora 45**
+
+```sh
+sudo dnf install rust cargo gcc gcc-c++ make meson ninja-build pkgconf-pkg-config \
+  clang-devel clang-libs libxkbcommon-devel gtk4-devel gtk3-devel \
+  curl unzip patch tar gzip util-linux zenity
+```
+
+**Ubuntu 24.04·26.04 또는 Debian 13**
+
+```sh
+sudo apt update
+sudo apt install build-essential meson ninja-build pkg-config libclang-dev \
+  libxkbcommon-dev libgtk-4-dev libgtk-3-dev libglib2.0-bin libgtk-3-bin \
+  curl unzip patch tar gzip util-linux zenity
+```
+
+Ubuntu·Debian에서는 Rust와 Cargo도 필요합니다. 설치하지 않았거나 배포판 버전이 오래됐다면 [Rust 공식 안내](https://rust-lang.org/tools/install/)에 따라 최신 안정판을 설치하고 터미널을 다시 여세요. 이미 rustup을 사용한다면 `rustup update stable`로 갱신할 수 있습니다.
+
+**준비 확인** · 다음 명령이 각각 버전을 출력해야 합니다. Meson은 1.1 이상이 필요합니다.
+
+```sh
+rustc --version
+cargo --version
+meson --version
+pkg-config --modversion gtk4
+zenity --version
+```
+
+### 소스 받기와 빌드
+
+아래 명령은 홈 폴더에 소스 ZIP을 내려받고 압축을 풉니다. 이미 [소스 ZIP](https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.0.2.zip)을 풀었다면 `Makefile`과 `linux`가 보이는 폴더에서 `make kime`만 실행하세요.
+
+```sh
+cd "$HOME" &&
+curl -fL https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.0.2.zip -o auto-hangul-en-1.0.2.zip &&
+unzip -q auto-hangul-en-1.0.2.zip &&
+cd auto-hangul-en-1.0.2 &&
+make kime
+```
+
+첫 빌드에는 인터넷 연결이 필요합니다. [빌드 도구](build.sh)가 Kime 원본의 SHA-256을 확인하고 [패치](kime-3.2.0.patch)를 적용한 다음 Rust 의존성을 내려받아 컴파일합니다. 마지막에 **`Built Kime 3.2.0 in …/build/kime/stage`**가 나오면 준비가 끝났습니다. 소스 폴더는 계속 보관하세요.
+
+> `sudo make install`을 실행하지 마세요. 이 저장소의 기본 설치 대상은 IBus입니다. Kime 실험판은 `make kime`으로 만든 폴더에서 바로 실행합니다.
+
+소스에서 빌드한 GTK 모듈은 프로젝트 폴더에서 다음과 같이 확인하세요.
+
+```sh
+linux/kime/run-gtk 4 zenity --entry --title="Kime test" --text="gksrmf hello"
+```
+
+GTK 3용 YAD가 설치돼 있다면 `linux/kime/run-gtk 3 yad --entry`로도 확인할 수 있습니다.
+
+### 직접 빌드한 Kime 설정
+
+**위 실행 도구를 사용하는 경우 이 단계는 건너뛰세요.** 정식 Kime에는 이 설정이 없습니다. 패치한 Kime를 직접 실행하는 경우에만 적용됩니다. Qt 모듈을 빌드하려면 해당 버전의 개발 파일과 비공개 헤더도 필요합니다. [Kime 원본 빌드 안내](https://github.com/Riey/kime/blob/v3.2.0/README.ko.md#소스에서-빌드하기)를 참고하세요.
+
+기본값은 꺼짐입니다. `~/.config/kime/config.yaml`의 기존 `engine` 항목에 아래 설정을 합친 뒤 패치한 Kime와 앱을 다시 시작하세요. `default_category`는 한글 모드로 시작하려는 경우에만 필요합니다.
 
 ```yaml
 engine:

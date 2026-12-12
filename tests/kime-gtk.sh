@@ -54,13 +54,15 @@ PY
     sleep .3
     xdotool type --delay 32 "gksrmf hello "
     xdotool type --delay 32 "gksrmf"
-    xdotool key F2 space
+    # Xvfb's F2 is keycode 68. Resolving the name with xdotool on
+    # Ubuntu 26.04 also presses Alt, which changes the shortcut.
+    xdotool key 68 space
     xdotool type --delay 32 "Codex"
     xdotool key shift+space
     xdotool type --delay 32 "dptj dudghkz dmddd ddakwdk zzbb aldksb gptzz gksrmfAPIdhkSDKfmf gksrmfabcfmf"
-    xdotool key shift+F2 space
+    xdotool key shift+68 space
     xdotool type --delay 25 rkz
-    xdotool key shift+F2 space
+    xdotool key shift+68 space
     xdotool key Return
     expected='한글 hello gksrmf Codex에서 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ '
     private_cases=3
