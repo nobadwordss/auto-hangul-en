@@ -1,66 +1,200 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<p align="center">
+  <img src="assets/icon.svg" width="64" height="64" alt="">
+</p>
 
-# 한영 자동 입력기
+<h1 align="center">한영 자동 입력기</h1>
 
-## Fedora 데스크톱 입력기
+<p align="center">
+  한/영 키를 누르지 않고 두벌식 한글과 QWERTY 영문을 이어서 입력하세요.<br>
+  <code>Claude Code gkrh Codex</code> → <strong>Claude Code 하고 Codex</strong>
+</p>
 
-두벌식·영문 자동 입력기입니다. GNOME에서는 IBus, KDE Plasma에서는 [Fcitx 5](#kde-plasma-fcitx-5)로 사용합니다. 모든 판은 브라우저 데모와 같은 한영 판정 코드를 실행합니다.
+<p align="center">
+  <a href="#다운로드">다운로드</a> ·
+  <a href="#설치">설치</a> ·
+  <a href="#브라우저-데모">설치 없이 체험</a> ·
+  <a href="#사용법">사용법</a> ·
+  <a href="#문제-해결">문제 해결</a>
+</p>
 
-| 조합 중 누르는 키 | 동작 |
+## 다운로드
+
+**[v0.1.0 사전 릴리스][release] · Fedora 45 · x86_64**
+
+사용 중인 데스크톱에 맞는 RPM **하나**와 [SHA256SUMS][checksums]를 같은 폴더에 저장한 뒤 [체크섬을 확인하세요](#설치).
+
+| 데스크톱 | 다운로드 | 설정 방법 |
+| --- | --- | --- |
+| GNOME | **[IBus RPM][ibus-rpm]** | [GNOME에서 설치하기](#gnome) |
+| KDE Plasma | **[Fcitx 5 RPM][fcitx-rpm]** | [KDE에서 설치하기](#kde-plasma) |
+
+어느 파일을 받을지 모르겠다면 터미널에서 `echo "$XDG_CURRENT_DESKTOP"`을 실행하세요. 결과에 `GNOME`이 있으면 IBus, `KDE`가 있으면 Fcitx 5를 선택합니다. 다른 환경에서는 [브라우저 데모](#브라우저-데모)로 먼저 체험할 수 있습니다.
+
+> [!NOTE]
+> GNOME Wayland와 X11에서 GTK 3·4 입력을 확인했습니다. KDE판은 격리된 KWin과 Fcitx 5 환경에서 검사했으며 실제 Plasma 데스크톱에서는 아직 검증하지 못했습니다. [검증 범위 보기](#검증-범위)
+
+## 설치
+
+두 RPM 모두 서명되지 않았습니다. 다운로드한 폴더에서 아래 명령으로 파일을 확인하세요. **선택한 RPM 이름 옆에 `OK` 또는 `성공`이 표시된 경우에만** 해당 데스크톱의 설치 단계로 넘어가세요.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+### GNOME
+
+```sh
+sudo dnf install ./ibus-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm
+```
+
+1. 로그아웃한 뒤 다시 로그인합니다.
+2. **설정 → 키보드 → 입력 소스 → 한국어**에서 **한영 자동 입력기**를 추가합니다.
+3. <kbd>Super</kbd>+<kbd>Space</kbd>로 **한A**를 선택합니다. 상단 표시줄이 **A**라면 <kbd>한/영</kbd>을 눌러 자동 입력을 켭니다.
+
+키 입력을 그대로 보낼 때 쓸 **한영 원문 입력**도 같은 메뉴에서 추가할 수 있습니다. 입력 소스 표시가 **원**이면 자동 변환이 꺼져 있습니다.
+
+### KDE Plasma
+
+```sh
+sudo dnf install ./fcitx5-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm fcitx5-configtool fcitx5-qt fcitx5-gtk
+```
+
+1. **시스템 설정 → 가상 키보드**에서 **Fcitx 5**를 선택하고 다시 로그인합니다.
+2. **Fcitx 설정**에서 **한영 자동 입력기**를 추가합니다. 목록에 없으면 **현재 언어만 표시**를 끄고 `Auto Hangul`로도 검색해 보세요.
+3. <kbd>Ctrl</kbd>+<kbd>Space</kbd> 또는 Fcitx에 지정한 전환 키로 일반 키보드와 자동 입력기를 오갑니다.
+
+### 설치 확인
+
+일반 텍스트 편집기에서 `gksrmf`을 **직접 타이핑**하고 <kbd>Space</kbd>를 누르세요. **한글**이 입력되면 준비가 끝났습니다. 터미널에서는 영문 입력으로 시작할 수 있습니다.
+
+> [!IMPORTANT]
+> SSH로 접속한 원격 서버나 일부 앱의 숨김 입력란에서는 비밀번호가 조합창에 보일 수 있습니다. 입력하기 **전에** GNOME에서는 **한영 원문 입력(원)**, KDE에서는 **일반 키보드**로 전환하세요. [비밀번호와 입력 기록](#비밀번호와-입력-기록)
+
+## 브라우저 데모
+
+1. [v0.1.0 소스 ZIP][zip]을 받아 압축을 풀고, 폴더 안의 `index.html`을 PC 브라우저에서 엽니다.
+2. 시스템 키보드를 **영문 QWERTY**로 설정합니다. 별도 서버나 패키지는 필요 없습니다.
+3. 입력란에 `Codexdptjsms`를 치고 <kbd>Space</kbd>를 누르면 **Codex에서는**이 됩니다. <kbd>F2</kbd>나 **현재 단어 전환** 버튼으로 다른 후보를 고를 수 있습니다.
+
+데모는 데스크톱판과 같은 한영 판정 코드를 사용합니다. 직접 누른 키에만 적용되며 붙여넣기와 운영체제 입력기의 조합은 브라우저가 처리합니다.
+
+## 사용법
+
+한글은 평소 두벌식으로, 영어는 철자 그대로 입력하세요. 같은 키라도 앞 단어에 따라 결과가 달라집니다. 원하는 단어가 나오지 않으면 **F2**로 바꾸세요.
+
+| 누른 키 | 확정 결과 | 동작 |
+| --- | --- | --- |
+| `Codexdptjsms` | Codex에서는 | 영문 뒤에 조사 붙이기 |
+| `cosjfAdptj` | 채널A에서 | 한글 사이에 대문자 넣기 |
+| `dhsmfdms rmaks go` | 오늘은 그만 해 | 앞 단어에 맞춰 `go`를 한글로 입력 |
+| `Let's go` | Let's go | 영어 문맥에서 `go` 유지 |
+| `zzdkssud` | ㅋㅋ안녕 | 자음과 한글 이어 쓰기 |
+| `EKqnsgo` | 따분해 | 쌍자음 뒤에 Shift를 한 키 늦게 놓아도 한글로 조합 |
+
+### 자주 쓰는 키
+
+| 키 | 동작 |
 | --- | --- |
-| F2 | 입력 중 또는 자동 판정한 단어 뒤에 공백을 한 번 누른 직후 후보 교체. 혼용 후보에서는 전체 영문 → 전체 한글 → 자동 후보 순환 |
-| Tab | 현재 단어 확정 후 앱의 Tab 동작 실행 |
-| Backspace | 마지막 물리 키 입력 한 개 삭제 |
-| Esc | 현재 조합 취소. 조합 중이 아니면 앱에 전달 |
-| Space | 자동 판정 결과에 공백 추가. 바로 F2를 누르면 공백을 유지하면서 직전 단어만 전환 |
-| 문장 부호 | 현재 단어 확정 후 해당 문장 부호 입력 |
-| Shift+Space | 공백 없이 현재 구간 확정. `Codex` → Shift+Space → `dptj` → Space를 누르면 ‘Codex에서 ’ 입력 |
-| 한/영 | 자동 변환과 영문 입력 전환. GNOME 상단 표시줄에 **한A** 또는 **A**로 표시 |
+| <kbd>F2</kbd> | 입력 중인 단어의 다른 후보 선택. 혼용 단어는 전체 영문 → 전체 한글 → 자동 후보 순으로 전환 |
+| <kbd>Space</kbd> | 단어를 확정하고 공백 추가. 바로 <kbd>F2</kbd>를 누르면 공백을 남기고 직전 단어만 교체 |
+| <kbd>Shift</kbd>+<kbd>Space</kbd> | 공백 없이 현재 구간 확정. 예를 들어 `TK`를 영문으로 확정한 다음 ‘의원’을 붙여 **TK의원** 입력 |
+| <kbd>Backspace</kbd> | 마지막으로 누른 키 하나 삭제 |
+| <kbd>Esc</kbd> | 조합 중이면 취소하고, 아니면 앱에 전달 |
+| <kbd>Tab</kbd> · 문장 부호 | 현재 단어를 확정하고 원래 키 동작 실행 |
 
-**방금 입력한 단어 바꾸기.** `go` → Space → F2를 누르면 ‘해 ’가 됩니다. 공백을 누르면 단어와 공백이 즉시 확정됩니다. 바로 F2를 누르면 앱에서 제공하는 커서 위치와 직전 단어, 공백이 모두 일치할 때만 해당 부분을 바꿉니다. 다른 키를 누르거나 입력란을 바꾸면 직전 단어를 잊습니다. 터미널로 식별된 입력란이나 주변 텍스트를 지원하지 않는 앱에서는 공백을 누르기 전에 F2로 선택하세요.
+**공백을 누른 뒤에도 고칠 수 있습니다.** 빈 입력란에서 `go` → <kbd>Space</kbd> → <kbd>F2</kbd>를 누르면 ‘해 ’가 됩니다. 앱이 알려 준 커서 위치와 직전 단어, 공백이 일치할 때만 교체합니다. 다른 키를 누르거나 입력란을 바꾸면 직전 단어를 잊습니다.
 
-**터미널은 영문으로 시작합니다.** 셸 명령은 짧은 영문이라 `dnf`가 ‘울’로 읽히는 식으로 한글과 겹치기 쉽습니다. Ptyxis·GNOME 터미널처럼 자신을 터미널로 알리는 앱에서는 키를 그대로 보내고, 한/영 키를 누르면 자동 변환을 씁니다. 이 선택은 다시 바꿀 때까지 터미널 전체에 유지됩니다. T3 Code 같은 Electron 앱의 내장 터미널은 터미널로 알리지 않아 자동 변환으로 시작합니다.
+<details>
+<summary><strong>입력 중에 보이는 글자와 확정 결과가 다를 때</strong></summary>
 
-한/영 키가 없는 US 키보드에서는 오른쪽 Alt를 한/영 키로 바꿀 수 있습니다. `gsettings set org.gnome.desktop.input-sources xkb-options "['korean:ralt_hangul']"`를 실행하세요. 이미 다른 옵션을 쓰고 있다면 목록에 추가합니다. 상단 표시줄의 입력 소스 메뉴에서도 전환할 수 있습니다.
+아직 단어가 끝나지 않았을 때는 입력 중인 철자를 유지하면서 보조창에 선택지를 표시합니다. 안내 문구는 문서에 들어가지 않습니다.
 
-**비밀번호 프롬프트에서는 변환하지 않습니다.** sudo·ssh·passwd가 비밀번호를 받는 동안 터미널은 줄 단위 입력을 유지한 채 화면 표시를 끕니다. 내 계정의 터미널 중 하나가 이 상태면 조합 중인 글자를 화면에 보이지 않고 키를 그대로 보냅니다. 입력기는 어느 터미널에 포커스가 있는지 알 수 없으므로, 그동안에는 다른 앱에서도 변환이 멈춥니다. **ssh로 접속한 원격 서버의 프롬프트는 감지하지 못합니다.** 원격에서 sudo를 쓰기 전에는 한/영 키로 영문 입력을 선택하세요.
+- `claud` 아래 **Space 치명 · F2 고정**이 보이면 Space는 ‘치명’을 확정하고 F2는 `claud`를 유지합니다. 그대로 `e`를 이어 치면 `claude`가 됩니다.
+- ‘한글’ 아래 **F2 gksrmf**가 보이면 F2로 영문 철자를 선택할 수 있습니다.
+- `zi`는 Space를 누르면 ‘캬’가 됩니다. 영문으로 쓰려면 F2를 누르세요. `zip`, `Zi`, `ZI`, `vi`는 그대로 입력됩니다.
+- `chrome`을 치다가 `ch`에서 Space를 누르면 ‘초’가 됩니다. `ch`를 유지하려면 F2를 누르세요.
 
-**입력한 키를 그대로 보내려면** GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 원문 입력**도 추가하세요. 입력하기 전에 Super+Space 또는 상단 입력 소스 메뉴로 **원**을 선택하고, 자동 변환을 다시 쓰려면 **한A**로 돌아옵니다. 비밀번호·PIN으로 표시된 입력란은 자동 소스에서도 변환을 건너뜁니다. YAD·Zenity처럼 숨김 입력란을 일반 필드로 알리는 앱에서는 원문 소스를 직접 선택해야 합니다.
+</details>
 
-영문 뒤의 조사와 자주 붙는 명사·접미사를 자동으로 구분합니다. `Brmq`는 ‘B급’, `Enterzlfmf`는 ‘Enter키를’, `Codexdptjsms`는 ‘Codex에서는’이 됩니다. 자동 판정이 어려운 조합에는 Shift+Space로 경계를 지정할 수 있습니다.
+<details>
+<summary><strong>제품명, 단위, 약어를 한글과 붙여 쓸 때</strong></summary>
 
-반대 방향도 인식합니다. `cosjfA`는 ‘채널A’, `cosjfAdptj`는 ‘채널A에서’, `roffjrtlS`는 ‘갤럭시S’가 됩니다. 쌍자음·ㅒ·ㅖ를 입력하는 Shift 키와 영문 대문자가 겹칠 때는 자연스럽게 조합되는 한글을 우선합니다.
+- `Brmq` → ‘B급’, `Enterzlfmf` → ‘Enter키를’, `cosjfA` → ‘채널A’, `roffjrtlS` → ‘갤럭시S’처럼 한 단어 안에서도 한영 경계를 찾습니다.
+- ‘몇m이나’, ‘수십km’, ‘올레tv에서’, ‘찬성vs반대’는 수량 표현이나 약어 양쪽의 한글을 단서로 구분합니다. ‘많이’와 ‘만g이’는 누르는 키가 같아 ‘많이’를 우선합니다. ‘만g’을 쓰려면 ‘만’ 뒤에 Shift+Space를 누르고 `g`를 입력하세요.
+- `xl`은 ‘티’가 기본입니다. 옷 크기를 쓸 때는 F2로 바꾸세요. ‘m사이즈’, ‘옵션 b’, ‘비타민 b’, ‘32gb’, ‘5th’처럼 단서가 있으면 자동으로 구분합니다.
 
-‘몇m이나’, ‘수십km’, ‘올레tv에서’, ‘찬성vs반대’처럼 짧은 소문자가 붙으면 앞의 수량 표현이나 약어 양쪽의 한글을 이용해 나눕니다. ‘많이’와 ‘만g이’는 같은 키로 입력되므로 이 경우에는 ‘많이’를 표시합니다. ‘만g’을 입력하려면 ‘만’ 다음에 Shift+Space로 경계를 확정한 뒤 `g`를 입력합니다.
+</details>
 
-기본 판정에는 현재 어절과 빈도 사전을 씁니다. `work`는 영어로, `vlt`는 ‘핏’으로 나옵니다. `xl`은 ‘티’가 기본이므로 크기를 쓸 때는 F2를 누릅니다. ‘m사이즈’처럼 붙여 쓰면 자동으로 구분합니다.
+<details>
+<summary><strong>Shift를 늦게 놓거나 채팅 초성을 입력할 때</strong></summary>
 
-**앞 단어가 주는 단서.** ‘오늘은 그만’ 뒤의 `go`는 ‘해’로, `Let's go`에서는 영어로 확정합니다. ‘이건’ 뒤의 `so`는 ‘내’가 됩니다. ‘옵션 b’, ‘비타민 b’, ‘32gb’, ‘5th’처럼 항목명이나 숫자 뒤에 쓰는 표기는 따로 구분합니다. 문맥 때문에 원하지 않는 결과가 나오면 F2로 바꿀 수 있습니다.
+- Shift를 누른 채 E와 K를 치면 ‘따’가 보입니다. 여기서 Space를 누르면 ‘EK’, F2를 누르면 ‘따’를 선택합니다. 쌍자음 바로 뒤에서는 Shift+P와 Shift+O도 각각 ㅔ와 ㅐ로 읽을 수 있습니다. `dP`와 `dO`는 ‘예’와 ‘얘’입니다. Caps Lock만 켠 경우에는 이 보정을 적용하지 않습니다.
+- ‘아ㅋㅋ맞네’, ‘ㅎㅎ하하’, ‘ㅠㅠ맞아’, ‘ㅜㅜ힘내’처럼 반복 자모 앞뒤에 한글을 붙일 수 있습니다. `bb`는 ‘ㅠㅠ’와 겹칩니다. 소문자를 유지하려면 `bb` 뒤에 F2와 Shift+Space를 차례로 누르세요.
+- `dd` → ‘ㅇㅇ’, `ss` → ‘ㄴㄴ’, `rr` → ‘ㄱㄱ’, `dz` → ‘ㅇㅋ’, `rt` → ‘ㄱㅅ’ 등 자주 쓰는 초성은 직접 정한 목록을 따릅니다. `re`, `dr`처럼 영어로 더 흔한 조합은 영문을 우선합니다.
 
-문맥 판단에는 같은 입력란에서 공백으로 이어진 최근 다섯 어절의 분류만 사용합니다. 문장 부호, 방향키, 입력란 전환 등으로 조합이 끊기면 문맥을 지웁니다. 문서 내용을 읽어 학습하거나 입력 기록을 파일에 저장하지 않습니다. 공백 직후 F2를 위한 직전 단어는 위에서 설명한 방식으로 따로 관리합니다.
+</details>
 
-**입력 중 표시와 확정 결과.** `claude`, `github`, `visual`, `chrome`은 처음부터 끝까지 영어 철자가 보입니다. ‘한글’을 칠 때도 ‘한 → 한ㄱ → 한그 → 한글’로 이어집니다. 단어가 끝나기 전까지 두 언어로 읽을 수 있는 경우 보조창에 다음 동작이 표시됩니다.
+## 비밀번호와 입력 기록
 
-- `claud` 아래 **Space 치명 · F2 고정**이 보이면 Space로 ‘치명’을 입력하거나 F2로 현재 철자 `claud`를 유지할 수 있습니다. 이어서 `e`를 치면 `claude`가 됩니다.
-- ‘한글’ 아래 **F2 gksrmf**가 보이면 F2로 영문을 선택할 수 있습니다. 이 안내 자체는 문서에 들어가지 않습니다.
-- 소문자 `zi`는 입력 중에 영문으로 보이고 공백이나 문장 부호로 끝내면 ‘캬’가 됩니다. 영문 `zi`를 쓰려면 F2를 누릅니다. `zip`, `Zi`, `ZI`, `vi`는 그대로 입력됩니다.
-- `chrome`의 첫 두 글자 `ch`에서 Space를 누르면 ‘초’가 됩니다. `ch`를 그대로 쓰려면 F2를 누릅니다.
+- **비밀번호 입력란**으로 앱이 알려 주면 변환을 건너뜁니다. YAD·Zenity처럼 숨김 입력란을 일반 입력란으로 알리는 앱이나 SSH 원격 프롬프트는 구별하지 못할 수 있습니다. 이때는 입력 전에 원문 입력이나 일반 키보드를 선택하세요.
+- **로컬 터미널**에서 `sudo`, `ssh`, `passwd` 등이 입력을 숨기는 상태를 감지하면 변환을 멈춥니다. 어느 터미널에 포커스가 있는지 알 수 없어 같은 계정의 다른 앱에서도 일시적으로 변환이 중단됩니다.
+- **문맥 판정**에는 같은 입력란에서 공백으로 이어진 최근 다섯 어절의 분류를 사용합니다. 문장 부호, 방향키, 입력란 전환 등으로 조합이 끊기면 문맥을 지웁니다. 공백 직후 F2 교정을 위해 직전 단어를 잠시 기억합니다. 입력 기록을 파일에 저장하거나 문서 내용으로 학습하지 않습니다.
 
-**Shift를 한 키 늦게 놓았을 때.** Shift를 누른 채 E와 K를 치고 손을 뗀 뒤 `qnsgo`를 이어 치면 ‘따분해’가 됩니다. 쌍자음 바로 뒤에서는 Shift+P도 ㅔ로, Shift+O도 ㅐ로 읽을 수 있습니다. `dP`와 `dO`는 원래대로 ‘예’와 ‘얘’입니다.
+## 문제 해결
 
-두 글자 `EK`에서 멈추면 입력란에는 ‘따’가 보이고, Space는 ‘EK’를 확정하며 F2는 ‘따’를 선택합니다. Caps Lock만 켜서 입력한 대문자는 이 보정을 거치지 않습니다. ‘TK의원’처럼 약어 뒤에 바로 한글을 붙일 때는 `TK` 다음에 Shift+Space를 눌러 영문만 먼저 확정할 수 있습니다.
+### 터미널에서만 영어로 입력됩니다
 
-**채팅 표현.** ‘ㅋㅋ안녕’, ‘아ㅋㅋ맞네’, ‘ㅎㅎ하하’, ‘ㅠㅠ맞아’, ‘ㅜㅜ힘내’처럼 반복 자모 앞뒤에 한글을 붙여 쓸 수 있습니다. ‘아ㅋㅋ’에서 ㅁ을 누르면 ‘아ㅋㅋㅁ’으로 이어집니다. 소문자 `bb`는 ‘ㅠㅠ’와 겹칩니다. ‘BB크림’처럼 대문자로 쓰거나, 소문자는 `bb`를 친 뒤 F2와 Shift+Space를 차례로 눌러 영문 부분을 먼저 확정하세요.
+셸 명령인 `dnf`가 ‘울’로 바뀌는 일을 줄이기 위해 터미널로 인식한 입력란은 영문으로 시작합니다.
 
-같은 자음 키를 두 번만 친 단어는 채팅 자모로 나옵니다(`dd` → ‘ㅇㅇ’, `ss` → ‘ㄴㄴ’, `rr` → ‘ㄱㄱ’). 흔한 초성체 ㅇㅋ(`dz`), ㄱㅅ(`rt`), ㅈㅅ, ㅊㅋ, ㅎㅇ, ㅂㅇ, ㅇㅈ, ㄹㅇ, ㅅㄱ, ㄱㅊ, ㅁㄹ도 자모로 나옵니다. 공개 빈도 자료에 초성체가 없어 이 표는 직접 정했습니다. `re`(ㄱㄷ), `dr`(ㅇㄱ)처럼 영어로 더 흔한 키는 넣지 않았습니다. 영문으로 쓰려면 F2를 누릅니다.
+- **GNOME**에서는 Ptyxis나 GNOME 터미널에서 <kbd>한/영</kbd>으로 자동 입력을 켜세요. 이 선택은 다시 바꿀 때까지 터미널끼리 공유합니다. T3 Code 같은 Electron 앱의 내장 터미널은 자동 입력으로 시작할 수 있습니다.
+- **KDE**에서는 GTK 터미널이 일반 키보드로 바뀌면 <kbd>Ctrl</kbd>+<kbd>Space</kbd>로 전환하세요. Konsole이나 `GTK_IM_MODULE=fcitx`를 지정한 GTK 앱은 터미널로 인식되지 않아 자동 입력으로 시작할 수 있습니다.
 
-[정확도, 단어표를 만드는 방법, Wayland 검증](docs/accuracy.ko.md)
+### 공백 뒤에 F2가 작동하지 않습니다
 
-**검증**은 프로젝트 루트에서 `bash tests/desktop.sh`로 실행합니다. 임시 디렉터리에 설치 파일을 만들고, 전용 D-Bus·IBus·Xvfb 세션에서 YAD(GTK 3)와 Zenity(GTK 4)의 실제 입력란을 검사합니다. 실행에는 선택한 엔진과 make, ibus, Xvfb와 xvfb-run, xdotool, yad, zenity, dbus-run-session이 필요합니다.
+터미널이나 커서 주변의 텍스트를 제공하지 않는 앱에서는 공백을 누르기 **전에** F2로 선택하세요. 이미 커서를 옮겼거나 다른 키를 누른 경우에도 직전 단어를 바꿀 수 없습니다.
 
-**GNOME 설치** 시 Fedora의 `gcc`, `pkgconf-pkg-config`, `glib2-devel`, `ibus-devel`, `quickjs-ng-devel`을 준비하고 `sudo make install-light`를 실행하면 경량판이 설치됩니다. 실행 시에는 IBus와 `quickjs-ng-libs`가 필요합니다. 기존 GJS판을 선택하려면 `sudo make install-gjs`를 사용합니다. `make install`은 개발 헤더 유무에 따라 판을 선택합니다. 설치 후 다시 로그인합니다. GNOME 설정 → 키보드 → 입력 소스에서 한국어의 **한영 자동 입력기**를 추가하고 선택합니다. 운영체제와 앱이 입력 방법을 지원하는 범위에 따라 동작합니다.
+### GNOME에서 한/영 키가 없습니다
 
-### KDE Plasma (Fcitx 5)
+상단 표시줄의 입력 소스 메뉴에서 모드를 바꿀 수 있습니다. US 키보드의 오른쪽 Alt를 한/영 키로 쓰려면 먼저 현재 설정을 확인하세요.
+
+```sh
+gsettings get org.gnome.desktop.input-sources xkb-options
+```
+
+목록이 비어 있을 때만 아래 명령을 그대로 실행하세요. 기존 옵션이 있다면 **기존 목록을 유지한 채** `'korean:ralt_hangul'`을 추가하세요.
+
+```sh
+gsettings set org.gnome.desktop.input-sources xkb-options "['korean:ralt_hangul']"
+```
+
+### RPM을 제거하고 싶습니다
+
+다른 입력 소스나 일반 키보드로 전환하고 설정에서 이 입력기를 제거한 뒤, 설치했던 패키지에 해당하는 명령만 실행하세요.
+
+- GNOME에서는 `sudo dnf remove ibus-auto-hangul-en`
+- KDE Plasma에서는 `sudo dnf remove fcitx5-auto-hangul-en`
+
+해결되지 않으면 [이슈를 등록해 주세요][issues]. Fedora 버전, 데스크톱, 앱 이름, 재현할 수 있는 키 입력과 기대한 결과, 실제 결과를 적어 주세요. 비밀번호나 개인 정보는 예시에서 빼 주세요.
+
+## 개발과 검증
+
+[소스 ZIP][zip] · [소스 RPM][srpm] · [전체 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases)
+
+<details>
+<summary><strong>Fedora에서 소스로 설치하기</strong></summary>
+
+아래 명령은 소스 폴더에서 실행합니다. RPM과 직접 설치한 파일의 경로가 겹치므로 설치 방식은 하나만 선택하세요.
+
+**GNOME · IBus 경량판**
+
+```sh
+sudo dnf install ibus gcc make pkgconf-pkg-config glib2-devel ibus-devel quickjs-ng-devel
+sudo make install-light
+```
+
+실행에는 IBus와 `quickjs-ng-libs`가 필요합니다. GJS판은 `ibus`, `make`, `gjs`를 설치하고 `sudo make install-gjs`를 실행합니다. `make install`은 개발 헤더 유무에 따라 판을 선택합니다.
+
+**KDE Plasma · Fcitx 5**
 
 ```sh
 sudo dnf install fcitx5 fcitx5-configtool fcitx5-qt fcitx5-gtk \
@@ -69,34 +203,54 @@ make build/libautohangul.so
 sudo make install-fcitx5
 ```
 
-1. 시스템 설정의 가상 키보드 항목에서 **Fcitx 5**를 선택하고 다시 로그인합니다.
-2. Fcitx 설정에서 **한영 자동 입력기**를 추가합니다. 목록에 없으면 ‘현재 언어만 표시’를 끕니다.
-3. Ctrl+Space 또는 한/영 키로 자동 입력기와 일반 키보드를 오갑니다. 입력한 키를 그대로 보내려면 일반 키보드를 선택합니다.
+빌드 후에는 위의 [GNOME](#gnome) 또는 [KDE Plasma](#kde-plasma) 설정 단계부터 진행하세요.
 
-KDE판은 격리한 KWin 6.8과 Fcitx 5.1.23 세션에서 검사했고, 실제 Plasma 데스크톱에서는 아직 확인하지 않았습니다. 문제가 있으면 이슈로 알려 주세요.
+</details>
 
-GTK 터미널은 처음 입력할 때 일반 키보드로 바뀝니다. Konsole은 터미널로 알리지 않아 자동 입력기로 시작합니다. 비밀번호 프롬프트에서 변환하지 않는 동작은 두 터미널 모두 같습니다. 단, GTK 앱에 `GTK_IM_MODULE=fcitx`를 설정하면 GTK 터미널도 터미널로 인식되지 않습니다.
+### 검증 범위
 
-조합 중에 쓰는 키는 위 표와 같습니다. `bash tests/kde.sh`는 격리된 KWin 세션에서 KWin이 실행한 Fcitx로 Qt 6, GTK 3, GTK 4 입력란과 Konsole, GTK 터미널을 검사합니다. 설치하지 않은 빌드는 `make install-fcitx5 DESTDIR=<폴더>` 후 `bash tests/kde.sh <폴더>`로 검사합니다. 실행에는 kwin, konsole, libei, python3-pyqt6, python3-gobject, vte291-gtk4, yad, zenity도 필요합니다.
+v0.1.0의 두 RPM은 Fedora 45에서 DNF 모의 설치를 통과했습니다. IBus 패키지는 GNOME Wayland와 X11의 GTK 3·4 입력란에서, Fcitx 5 패키지는 별도 Fcitx 세션에서 혼용 입력과 F2 교정 등을 확인했습니다. KDE 통합 시험은 별도의 KWin 6.8과 Fcitx 5.1.23 환경에서 진행했습니다.
 
-[일본어·중국어 입력 방식 비교와 설계 근거](docs/ime-design.ko.md)
+<details>
+<summary><strong>자동 테스트 실행하기</strong></summary>
 
-이전 버전의 측정 기록: [메모리와 속도](docs/lightweight-holdout.ko.md) · [뉴스와 쇼핑평](docs/unseen-accuracy.ko.md) · [Wayland와 조사 분리](docs/wayland-accuracy.ko.md)
+[두벌식 조합과 한영 판정](dubeolsik.js)은 데스크톱판과 브라우저 데모가 공유합니다. [데모 편집기](editor.js)는 입력란의 선택 영역과 조합 중인 글자를 관리합니다.
 
-## 브라우저 데모
+```sh
+node --test dubeolsik.test.js
+node tests/accuracy.js
+```
 
-PC 브라우저에서 `index.html`을 열고 키보드를 영문 QWERTY로 설정하세요. 서버나 패키지 설치 없이 페이지의 입력란에서 동작합니다.
+| 명령 | 검사 대상과 준비물 |
+| --- | --- |
+| `bash tests/desktop.sh` | 격리된 X11에서 GTK 3·4 입력란 검사. 선택한 엔진의 빌드 도구, IBus, Xvfb, xvfb-run, xdotool, YAD, Zenity, dbus-run-session 필요 |
+| `bash tests/wayland.sh` | 별도의 GNOME Shell에서 입력, 포커스 이동, 비밀번호, 터미널과 단축키 검사. [실행 방법](docs/accuracy.ko.md#wayland) |
+| `bash tests/kde.sh` | 격리된 KWin에서 Qt 6, GTK 3·4, Konsole과 GTK 터미널 검사. KWin, Fcitx 5, Konsole, libei, python3-pyqt6, python3-gobject, vte291-gtk4, YAD, Zenity 필요 |
 
-- `Claude Code gkrh Codex`를 입력하면 `Claude Code 하고 Codex`가 됩니다.
-- 입력 중 또는 자동 판정한 단어에 공백을 한 번 넣은 직후에 F2나 **현재 단어 전환** 버튼으로 다른 해석을 선택할 수 있습니다. 백스페이스는 원래 키 입력 하나를 지웁니다.
-- `go`와 ‘해’처럼 두 해석이 모두 가능한 경우에는 F2로 고릅니다.
-- 물리 키보드에서 직접 입력한 영문자에 적용됩니다. 붙여넣기와 운영체제 IME 조합 입력은 브라우저가 처리합니다.
+시스템에 설치하지 않고 KDE판을 검사하려면 임시 폴더를 지정합니다.
 
-두벌식 조합과 언어 판정은 `dubeolsik.js`, 입력란의 편집 처리는 `editor.js`에 있습니다. 조합 및 판정 검사는 `node --test dubeolsik.test.js`, 고정 문장의 정확도 검사는 `node tests/accuracy.js`로 실행합니다.
+```sh
+stage=$(mktemp -d)
+make install-fcitx5 DESTDIR="$stage"
+bash tests/kde.sh "$stage"
+```
+
+</details>
+
+- [정확도와 단어표 생성 방법](docs/accuracy.ko.md)
+- [일본어·중국어 입력 방식 비교와 설계 근거](docs/ime-design.ko.md)
+- 이전 버전 측정 기록 · [메모리와 속도](docs/lightweight-holdout.ko.md) · [뉴스와 쇼핑평](docs/unseen-accuracy.ko.md) · [Wayland와 조사 분리](docs/wayland-accuracy.ko.md)
 
 ## 라이선스
 
-코드는 [MIT](LICENSE)입니다. 다음은 각 출처의 라이선스를 따릅니다.
+- **코드**는 [MIT](LICENSE) 라이선스를 따릅니다.
+- **생성 단어표**인 `dubeolsik.js`의 `additionalSyllables`와 `ambiguousEnglish`는 [wordfreq](https://github.com/rspeer/wordfreq) 3.1.1(Robyn Speer)과 [FrequencyWords](https://github.com/hermitdave/FrequencyWords)(Hermit Dave)의 빈도 데이터로 만들었으며 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 따릅니다. 한국어 한 음절이 사전 표제어인지 확인할 때 hunspell-ko 사전도 참고합니다.
+- **평가 문장**의 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [평가 자료 설명](tests/data/README.md)에 있습니다.
 
-- `dubeolsik.js`의 생성 단어표 `additionalSyllables`, `ambiguousEnglish`: [wordfreq](https://github.com/rspeer/wordfreq) 3.1.1(Robyn Speer)과 [FrequencyWords](https://github.com/hermitdave/FrequencyWords)(Hermit Dave)의 빈도 데이터로 만들었습니다. [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 따릅니다. 생성할 때 한국어 한 음절이 사전 표제어인지 확인하려고 hunspell-ko 사전도 참고합니다. 만드는 방법은 [정확도 문서](docs/accuracy.ko.md)에 있습니다.
-- `tests/data`의 평가 문장: 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [tests/data/README.md](tests/data/README.md)에 있습니다.
+[release]: https://github.com/nobadwordss/auto-hangul-en/releases/tag/v0.1.0
+[ibus-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.0/ibus-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm
+[fcitx-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.0/fcitx5-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm
+[checksums]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.0/SHA256SUMS
+[srpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.0/auto-hangul-en-0.1.0-1.fc45.src.rpm
+[zip]: https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v0.1.0.zip
+[issues]: https://github.com/nobadwordss/auto-hangul-en/issues
