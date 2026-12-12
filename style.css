@@ -27,6 +27,8 @@ button { border: 1px solid var(--line); background: var(--panel); color: inherit
 button:disabled { opacity: .55; cursor: default; }
 kbd { margin-left: .35rem; }
 .note { font-size: .9rem; }
+nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: 1.5rem; font-size: .9rem; }
+nav a { color: var(--accent); text-underline-offset: .2em; }
 @media (prefers-color-scheme: dark) {
   :root { color: #e7e9ec; background: #191c20; --panel: #23272c; --line: #505861; --muted: #b2bac1; --accent: #84d5b9; }
 }

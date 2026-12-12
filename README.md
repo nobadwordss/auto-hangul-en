@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://nobadwordss.github.io/auto-hangul-en/">브라우저에서 바로 체험하기</a></strong> ·
   <a href="#다운로드">다운로드</a> ·
   <a href="#설치">설치</a> ·
-  <a href="#브라우저-데모">설치 없이 체험</a> ·
   <a href="#사용법">사용법</a> ·
   <a href="#문제-해결">문제 해결</a>
 </p>
@@ -28,7 +28,7 @@
 | GNOME | **[IBus RPM][ibus-rpm]** | [GNOME에서 설치하기](#gnome) |
 | KDE Plasma | **[Fcitx 5 RPM][fcitx-rpm]** | [KDE에서 설치하기](#kde-plasma) |
 
-어느 파일을 받을지 모르겠다면 터미널에서 `echo "$XDG_CURRENT_DESKTOP"`을 실행하세요. 결과에 `GNOME`이 있으면 IBus, `KDE`가 있으면 Fcitx 5를 선택합니다. 다른 환경에서는 [브라우저 데모](#브라우저-데모)로 먼저 체험할 수 있습니다.
+어느 파일을 받을지 모르겠다면 터미널에서 `echo "$XDG_CURRENT_DESKTOP"`을 실행하세요. 결과에 `GNOME`이 있으면 IBus, `KDE`가 있으면 Fcitx 5를 선택합니다. 다른 환경에서는 [브라우저 데모][demo]로 먼저 체험할 수 있습니다.
 
 > [!NOTE]
 > GNOME Wayland와 X11에서 GTK 3·4 입력을 확인했습니다. KDE판은 격리된 KWin과 Fcitx 5 환경에서 검사했으며 실제 Plasma 데스크톱에서는 아직 검증하지 못했습니다. [검증 범위 보기](#검증-범위)
@@ -72,11 +72,13 @@ sudo dnf install ./fcitx5-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm fcitx5-configto
 
 ## 브라우저 데모
 
-1. [v0.1.0 소스 ZIP][zip]을 받아 압축을 풀고, 폴더 안의 `index.html`을 PC 브라우저에서 엽니다.
-2. 시스템 키보드를 **영문 QWERTY**로 설정합니다. 별도 서버나 패키지는 필요 없습니다.
+1. PC에서 **[브라우저 데모 열기][demo]**를 클릭하세요. 다운로드나 설치 없이 바로 입력할 수 있습니다.
+2. 시스템 키보드를 **영문 QWERTY**로 설정합니다.
 3. 입력란에 `Codexdptjsms`를 치고 <kbd>Space</kbd>를 누르면 **Codex에서는**이 됩니다. <kbd>F2</kbd>나 **현재 단어 전환** 버튼으로 다른 후보를 고를 수 있습니다.
 
 데모는 데스크톱판과 같은 한영 판정 코드를 사용합니다. 직접 누른 키에만 적용되며 붙여넣기와 운영체제 입력기의 조합은 브라우저가 처리합니다.
+
+온라인 데모는 `main`의 최신 입력기 코드를 사용합니다. v0.1.0을 오프라인에서 체험하려면 [소스 ZIP][zip]을 풀고 `index.html`을 여세요.
 
 ## 사용법
 
@@ -247,6 +249,7 @@ bash tests/kde.sh "$stage"
 - **생성 단어표**인 `dubeolsik.js`의 `additionalSyllables`와 `ambiguousEnglish`는 [wordfreq](https://github.com/rspeer/wordfreq) 3.1.1(Robyn Speer)과 [FrequencyWords](https://github.com/hermitdave/FrequencyWords)(Hermit Dave)의 빈도 데이터로 만들었으며 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 따릅니다. 한국어 한 음절이 사전 표제어인지 확인할 때 hunspell-ko 사전도 참고합니다.
 - **평가 문장**의 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [평가 자료 설명](tests/data/README.md)에 있습니다.
 
+[demo]: https://nobadwordss.github.io/auto-hangul-en/
 [release]: https://github.com/nobadwordss/auto-hangul-en/releases/tag/v0.1.0
 [ibus-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.0/ibus-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm
 [fcitx-rpm]: https://github.com/nobadwordss/auto-hangul-en/releases/download/v0.1.0/fcitx5-auto-hangul-en-0.1.0-1.fc45.x86_64.rpm
