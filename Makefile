@@ -2,6 +2,7 @@
 .PHONY: install install-light install-gjs install-fcitx5
 # Packages pass INSTALL_STRIP= and strip with their own tools.
 INSTALL_STRIP ?= -s
+QJS_LIBS ?= -lqjs
 install:
 	@if pkg-config --exists ibus-1.0 && printf '\043include <quickjs.h>\n' | $(CC) $(CPPFLAGS) -E -x c - >/dev/null 2>&1; then \
 		$(MAKE) install-light; \
@@ -14,7 +15,7 @@ install-light:
 	@set -eu; build=$$(mktemp -d); trap 'rm -rf -- "$$build"' EXIT; \
 	glib-compile-resources --sourcedir=. --generate-source --target="$$build/core.c" linux/core.gresource.xml; \
 	$(CC) -Os $(CPPFLAGS) $(CFLAGS) $$(pkg-config --cflags ibus-1.0) linux/engine.c "$$build/core.c" \
-		$(LDFLAGS) $$(pkg-config --libs ibus-1.0) -lqjs -o "$$build/engine"; \
+		$(LDFLAGS) $$(pkg-config --libs ibus-1.0) $(QJS_LIBS) -o "$$build/engine"; \
 	install -D $(INSTALL_STRIP) -m755 "$$build/engine" "$(DESTDIR)/usr/libexec/auto-hangul-en"; \
 	sed 's|/usr/share/auto-hangul-en/engine.js|/usr/libexec/auto-hangul-en|' linux/auto-hangul-en.xml > "$$build/engine.xml"; \
 	install -Dm644 "$$build/engine.xml" "$(DESTDIR)/usr/share/ibus/component/auto-hangul-en.xml"
@@ -32,7 +33,7 @@ build/libautohangul.so: linux/fcitx5/engine.cpp linux/session.h linux/core.greso
 	$(CC) -Os -fPIC $(CPPFLAGS) $(CFLAGS) $$(pkg-config --cflags gio-2.0) -c build/core.c -o build/core.o
 	$(CXX) -std=c++20 -Os -fPIC -shared $(CPPFLAGS) $(CXXFLAGS) $$(pkg-config --cflags Fcitx5Core gio-2.0) \
 		linux/fcitx5/engine.cpp build/core.o \
-		$(LDFLAGS) $$(pkg-config --libs Fcitx5Core gio-2.0) -lqjs -o $@
+		$(LDFLAGS) $$(pkg-config --libs Fcitx5Core gio-2.0) $(QJS_LIBS) -o $@
 
 install-fcitx5: build/libautohangul.so
 	install -D $(INSTALL_STRIP) -m755 $< "$(DESTDIR)$(FCITX5_LIBDIR)/libautohangul.so"

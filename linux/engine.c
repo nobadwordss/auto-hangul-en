@@ -1,6 +1,11 @@
 #include <ibus.h>
 #include "session.h"
 
+// The D-Bus hint bit also works with clients newer than the build headers.
+#if !IBUS_CHECK_VERSION(1, 5, 34)
+#define IBUS_INPUT_HINT_HIDDEN_TEXT (1u << 12)
+#endif
+
 typedef struct {
     IBusEngine parent;
     JSValue session;
@@ -136,10 +141,10 @@ static void content_type(IBusEngine *engine, guint purpose, guint hints) {
 static void reset(IBusEngine *engine) { clear_session((AutoEngine *)engine, TRUE); }
 static void focus_out(IBusEngine *engine) { clear_session((AutoEngine *)engine, FALSE); }
 
-static void finalize(GObject *object) {
+static void destroy(IBusObject *object) {
     AutoEngine *self = (AutoEngine *)object;
     JS_FreeValue(js, self->session);
-    G_OBJECT_CLASS(auto_engine_parent_class)->finalize(object);
+    IBUS_OBJECT_CLASS(auto_engine_parent_class)->destroy(object);
 }
 
 static void auto_engine_init(AutoEngine *self) {
@@ -155,7 +160,7 @@ static void auto_engine_class_init(AutoEngineClass *klass) {
     klass->property_activate = property_activate;
     klass->reset = reset;
     klass->disable = reset;
-    G_OBJECT_CLASS(klass)->finalize = finalize;
+    IBUS_OBJECT_CLASS(klass)->destroy = destroy;
 }
 
 static void disconnected(IBusBus *bus, gpointer data) {

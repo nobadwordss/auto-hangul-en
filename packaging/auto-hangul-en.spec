@@ -1,5 +1,5 @@
 Name:           auto-hangul-en
-Version:        0.1.0
+Version:        0.1.1
 Release:        1%{?dist}
 Summary:        Automatic Hangul and English input method
 # Code: MIT. Generated word tables in dubeolsik.js: CC-BY-SA-4.0 (see README.md).
@@ -61,5 +61,8 @@ configuration.
 %{_datadir}/fcitx5/inputmethod/%{name}.conf
 
 %changelog
+* Sat Dec 12 2026 nobadwordss - 0.1.1-1
+- Build RPM and DEB releases together
+
 * Fri Dec 11 2026 nobadwordss - 0.1.0-1
 - First package
