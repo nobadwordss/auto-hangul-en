@@ -29,7 +29,7 @@ jobs:
           persist-credentials: false
       - name: Test typing and stage the demo
         run: |
-          node --test dubeolsik.test.js
+          node --test dubeolsik.test.js tests/editor.js
           node tests/short-terms.js
           node tests/chat-jamo.js
           mkdir -p _site/assets

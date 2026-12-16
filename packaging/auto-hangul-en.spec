@@ -1,5 +1,5 @@
 Name:           auto-hangul-en
-Version:        1.0.2
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Automatic Hangul and English input method
 # Code: MIT. Generated word tables in dubeolsik.js: CC-BY-SA-4.0 (see README.md).
@@ -30,6 +30,10 @@ shown in the language its keys most likely mean. F2 switches the current word.
 Summary:        Automatic Hangul and English input for IBus (GNOME)
 Requires:       ibus
 
+Requires:       python3 python3-gobject gtk4
+Requires(post): alternatives
+Requires(preun): alternatives
+
 %description -n ibus-%{name}
 IBus engine for GNOME. Add "한영 자동 입력기" under Settings, Keyboard,
 Input Sources, Korean.
@@ -37,6 +41,10 @@ Input Sources, Korean.
 %package -n fcitx5-%{name}
 Summary:        Automatic Hangul and English input for Fcitx 5 (KDE Plasma)
 Requires:       fcitx5
+
+Requires:       python3 python3-gobject gtk4
+Requires(post): alternatives
+Requires(preun): alternatives
 
 %description -n fcitx5-%{name}
 Fcitx 5 input method for KDE Plasma. Add "한영 자동 입력기" in the Fcitx
@@ -46,6 +54,10 @@ configuration.
 Summary:        Per-application Kime input modules for GTK 3, GTK 4 and Qt 6
 License:        GPL-3.0-or-later AND CC-BY-SA-4.0 AND MIT
 Requires:       zenity >= 4
+
+Requires:       python3 python3-gobject gtk4
+Requires(post): alternatives
+Requires(preun): alternatives
 
 %description -n kime-%{name}
 Start kime-auto-hangul-en to test input, or pass gtk3, gtk4 or qt6 and
@@ -62,25 +74,53 @@ mkdir kime-engine
 
 %install
 %set_build_flags
-%make_install INSTALL_STRIP= install-light
-%make_install INSTALL_STRIP= install-fcitx5 FCITX5_LIBDIR=%{_libdir}/fcitx5
+%{__make} DESTDIR="%{buildroot}" INSTALL_STRIP= TOOL_SUFFIX=-ibus install-light
+%{__make} DESTDIR="%{buildroot}" INSTALL_STRIP= TOOL_SUFFIX=-fcitx5 install-fcitx5 FCITX5_LIBDIR=%{_libdir}/fcitx5
 
+%{__make} DESTDIR="%{buildroot}" TOOL_SUFFIX=-kime install-tools
 bash packaging/kime/install.sh "%{buildroot}" kime-3.2.0 kime-engine
 
+%post -n kime-%{name}
+alternatives --install %{_bindir}/%{name} %{name} %{_bindir}/%{name}-kime 10
+
+%preun -n kime-%{name}
+if [ "$1" = 0 ]; then
+    alternatives --remove %{name} %{_bindir}/%{name}-kime
+fi
+
 %files -n kime-%{name}
+%{_bindir}/%{name}-kime
 %{_bindir}/kime-%{name}
 %{_libexecdir}/kime-%{name}
 %{_datadir}/applications/kime-%{name}.desktop
 %{_docdir}/kime-%{name}
 %license kime-3.2.0/LICENSE kime-3.2.0/NOTICE.md kime-3.2.0/THIRD-PARTY
 
+%post -n ibus-%{name}
+alternatives --install %{_bindir}/%{name} %{name} %{_bindir}/%{name}-ibus 30
+
+%preun -n ibus-%{name}
+if [ "$1" = 0 ]; then
+    alternatives --remove %{name} %{_bindir}/%{name}-ibus
+fi
+
 %files -n ibus-%{name}
+%{_bindir}/%{name}-ibus
 %license LICENSE
 %doc README.md
 %{_libexecdir}/%{name}
 %{_datadir}/ibus/component/%{name}.xml
 
+%post -n fcitx5-%{name}
+alternatives --install %{_bindir}/%{name} %{name} %{_bindir}/%{name}-fcitx5 20
+
+%preun -n fcitx5-%{name}
+if [ "$1" = 0 ]; then
+    alternatives --remove %{name} %{_bindir}/%{name}-fcitx5
+fi
+
 %files -n fcitx5-%{name}
+%{_bindir}/%{name}-fcitx5
 %license LICENSE
 %doc README.md
 %{_libdir}/fcitx5/libautohangul.so
@@ -88,6 +128,10 @@ bash packaging/kime/install.sh "%{buildroot}" kime-3.2.0 kime-engine
 %{_datadir}/fcitx5/inputmethod/%{name}.conf
 
 %changelog
+* Wed Dec 16 2026 nobadwordss - 1.1.0-1
+- Improve mixed units, particles, preedit stability and contextual correction
+- Add per-user settings, dictionary and opt-in local learning
+
 * Sat Dec 12 2026 nobadwordss - 1.0.2-1
 - Package isolated Kime modules for GTK 3, GTK 4 and Qt 6
 

@@ -31,8 +31,9 @@ export CXXFLAGS
 bash packaging/kime/install.sh "$work/kime" "$work/kime-3.2.0" "$work/kime-engine"
 export CPPFLAGS="$CPPFLAGS -I$work"
 export QJS_LIBS="$work/libqjs.a -Wl,--exclude-libs,libqjs.a -lm -ldl -pthread"
-make -B install-light DESTDIR="$work/ibus"
-make -B install-fcitx5 DESTDIR="$work/fcitx5"
+make -B install-tools TOOL_SUFFIX=-kime DESTDIR="$work/kime"
+make -B install-light TOOL_SUFFIX=-ibus DESTDIR="$work/ibus"
+make -B install-fcitx5 TOOL_SUFFIX=-fcitx5 DESTDIR="$work/fcitx5"
 
 # Generate shared library dependencies from the actual binaries in this suite.
 mkdir -p "$work/debian" "$out"
@@ -58,6 +59,22 @@ for engine in ibus fcitx5 kime; do
     fi
     deps=$(cd "$work" && dpkg-shlibdeps -O "${binaries[@]}")
     [[ $deps == shlibs:Depends=* ]]
+    case "$engine" in ibus) priority=30 ;; fcitx5) priority=20 ;; kime) priority=10 ;; esac
+    cat > "$root/DEBIAN/postinst" <<POST
+#!/bin/sh
+set -e
+if [ "\$1" = configure ]; then
+    update-alternatives --install /usr/bin/auto-hangul-en auto-hangul-en /usr/bin/auto-hangul-en-$engine $priority
+fi
+POST
+    cat > "$root/DEBIAN/prerm" <<PRE
+#!/bin/sh
+set -e
+if [ "\$1" = remove ]; then
+    update-alternatives --remove auto-hangul-en /usr/bin/auto-hangul-en-$engine
+fi
+PRE
+    chmod 755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm"
     cat > "$root/DEBIAN/control" <<CONTROL
 Package: $pkg
 Version: $revision
@@ -66,7 +83,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: nobadwordss <nobadwordss@users.noreply.github.com>
 Homepage: https://github.com/nobadwordss/auto-hangul-en
-Depends: $extra, ${deps#shlibs:Depends=}
+Depends: python3, python3-gi, gir1.2-gtk-4.0, $extra, ${deps#shlibs:Depends=}
 Description: Automatic Dubeolsik Hangul and English input for $engine
  Type Korean and English without switching layouts. Press F2 to correct a word.
 CONTROL

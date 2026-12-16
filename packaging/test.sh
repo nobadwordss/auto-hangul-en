@@ -15,5 +15,6 @@ case "$ID" in
         ;;
     *) exit 1 ;;
 esac
+dbus-run-session -- xvfb-run -a timeout 20 python3 tests/settings.py
 bash tests/installed.sh
 bash tests/kime-installed.sh

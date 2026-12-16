@@ -28,10 +28,15 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - run: |
           bash tests/release.sh
-          node --test dubeolsik.test.js
+          node --test dubeolsik.test.js tests/editor.js
           node tests/short-terms.js
           node tests/chat-jamo.js
           node tests/accuracy.js
+          node tests/accuracy.js --surrounding
+          node tests/accuracy.js --preedit
+          node tests/stability.js
+          node tests/learning-context.js
+          python3 tests/preferences.py
 
       - name: Prepare Kime sources and static engine
         run: bash packaging/kime/prepare.sh build/kime-input
