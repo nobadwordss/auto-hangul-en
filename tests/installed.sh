@@ -23,6 +23,7 @@ dbus-run-session -- bash -eu <<'SESSION'
 fcitx5 --disable=all --enable=keyboard,dbus,dbusfrontend,autohangul &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
+export AUTO_HANGUL_PACKAGE_TEST=1
 python3 tests/fcitx-input.py
 fcitx5-remote -e
 wait "$pid"

@@ -11,7 +11,12 @@ install:
 		$(MAKE) install-gjs; \
 	fi
 
-install-light:
+# Binary packages co-install one provider per backend via alternatives.
+.PHONY: install-tools
+install-tools:
+	install -Dm755 linux/auto-hangul-en "$(DESTDIR)/usr/bin/auto-hangul-en$(TOOL_SUFFIX)"
+
+install-light: install-tools
 	@set -eu; build=$$(mktemp -d); trap 'rm -rf -- "$$build"' EXIT; \
 	glib-compile-resources --sourcedir=. --generate-source --target="$$build/core.c" linux/core.gresource.xml; \
 	$(CC) -Os $(CPPFLAGS) $(CFLAGS) $$(pkg-config --cflags ibus-1.0) linux/engine.c "$$build/core.c" \
@@ -20,13 +25,13 @@ install-light:
 	sed 's|/usr/share/auto-hangul-en/engine.js|/usr/libexec/auto-hangul-en|' linux/auto-hangul-en.xml > "$$build/engine.xml"; \
 	install -Dm644 "$$build/engine.xml" "$(DESTDIR)/usr/share/ibus/component/auto-hangul-en.xml"
 
-install-gjs:
+install-gjs: install-tools
 	install -Dm644 dubeolsik.js "$(DESTDIR)/usr/share/auto-hangul-en/dubeolsik.js"
 	install -Dm755 linux/engine.js "$(DESTDIR)/usr/share/auto-hangul-en/engine.js"
 	install -Dm644 linux/auto-hangul-en.xml "$(DESTDIR)/usr/share/ibus/component/auto-hangul-en.xml"
 
 FCITX5_LIBDIR ?= $(shell pkg-config --variable=libdir Fcitx5Core)/fcitx5
-build/libautohangul.so: linux/fcitx5/engine.cpp linux/session.h linux/core.gresource.xml dubeolsik.js
+build/libautohangul.so: linux/fcitx5/engine.cpp linux/session.h linux/preferences.h linux/core.gresource.xml dubeolsik.js
 	pkg-config --exists --print-errors Fcitx5Core gio-2.0
 	mkdir -p build
 	glib-compile-resources --sourcedir=. --generate-source --target=build/core.c linux/core.gresource.xml
@@ -35,7 +40,7 @@ build/libautohangul.so: linux/fcitx5/engine.cpp linux/session.h linux/core.greso
 		linux/fcitx5/engine.cpp build/core.o \
 		$(LDFLAGS) $$(pkg-config --libs Fcitx5Core gio-2.0) $(QJS_LIBS) -o $@
 
-install-fcitx5: build/libautohangul.so
+install-fcitx5: build/libautohangul.so install-tools
 	install -D $(INSTALL_STRIP) -m755 $< "$(DESTDIR)$(FCITX5_LIBDIR)/libautohangul.so"
 	install -Dm644 linux/fcitx5/addon.conf "$(DESTDIR)/usr/share/fcitx5/addon/autohangul.conf"
 	install -Dm644 linux/fcitx5/inputmethod.conf "$(DESTDIR)/usr/share/fcitx5/inputmethod/auto-hangul-en.conf"

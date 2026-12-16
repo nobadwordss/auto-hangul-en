@@ -158,6 +158,16 @@
    translation_layer: null
    default_category: Latin
    global_category_state: false
+--- a/src/engine/backend/src/keycode.rs
++++ b/src/engine/backend/src/keycode.rs
+@@ -148,2 +148,3 @@
+     F12,
++    NumDivide,
+ }
+@@ -181,2 +182,3 @@
+             61 => Some(Self::Slash),
++            106 => Some(Self::NumDivide),
+             47 => Some(Self::SemiColon),
 --- a/src/engine/config/src/lib.rs
 +++ b/src/engine/config/src/lib.rs
 @@ -138,6 +138,7 @@

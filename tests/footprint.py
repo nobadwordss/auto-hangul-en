@@ -1,4 +1,4 @@
-"""Measure the engine process after the same real IBus commit workload."""
+"""Measure the IBus engine process. IME_TIMING=1 also measures D-Bus round trips."""
 import json
 import os
 from pathlib import Path
@@ -35,11 +35,17 @@ try:
     ctx.focus_in()
     assert bus.set_global_engine("auto-hangul-en")
     expected = ["Claude", "하고", "B급", "Enter키를", "TV에서"]
-    for _ in range(10):
+    timings = []
+    measure = os.environ.get("IME_TIMING") == "1"
+    for batch in range(10):
         for raw in ["Claude", "gkrh", "Brmq", "Enterzlfmf", "TVdptj"]:
-            for key in raw:
-                assert ctx.process_key_event(ord(key), 0, 0)
-            ctx.process_key_event(32, 0, 0)
+            for key in raw + " ":
+                if measure:
+                    start = time.perf_counter_ns()
+                handled = ctx.process_key_event(ord(key), 0, 0)
+                if measure and batch:  # Exclude the warm-up, include Space.
+                    timings.append((time.perf_counter_ns() - start) / 1000)
+                assert handled or key == " "
     loop = GLib.MainContext.default()
     deadline = time.monotonic() + 3
     while len(committed) < 50 and time.monotonic() < deadline:
@@ -53,8 +59,12 @@ try:
         fields = line.split()
         if len(fields) == 3 and fields[2] == "kB":
             memory[fields[0].rstrip(":")] = int(fields[1])
-    print(json.dumps(dict(rssKiB=memory["Rss"], pssKiB=memory["Pss"],
-                          privateKiB=memory["Private_Clean"] + memory["Private_Dirty"])))
+    result = dict(rssKiB=memory["Rss"], pssKiB=memory["Pss"],
+                  privateKiB=memory["Private_Clean"] + memory["Private_Dirty"])
+    if timings:
+        timings.sort()
+        result.update(keys=len(timings), medianUs=timings[len(timings) // 2], p95Us=timings[len(timings) * 95 // 100])
+    print(json.dumps(result))
     bus.exit(False)
     if engine.wait(timeout=3) != 0:
         raise RuntimeError("Engine did not shut down cleanly")

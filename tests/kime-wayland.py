@@ -88,7 +88,7 @@ def check(seat, toolkit, plugin, log):
                                   stderr=errors, text=True, env=env)
     time.sleep(1.4)
     if client.poll() is None:
-        seat.type_text("gksrmf hello gksrmf")
+        seat.type_text("1kgrhk 1kgdmf emfdjTek. 120mg/dLfmf 4GiBfh gksrmf hello gksrmf")
         seat.tap("F2", "space")
         seat.type_text("Codex")
         seat.tap("shift+space")
@@ -112,7 +112,7 @@ def check(seat, toolkit, plugin, log):
         client.kill()
         raw = client.communicate()[0]
     actual = json.loads(raw) if raw else None
-    expected = ["한글 hello gksrmf Codex에서", "한 하고", "gksrmf-90"]
+    expected = ["1kg과 1kg을 들었다. 120mg/dL를 4GiB로 한글 hello gksrmf Codex에서", "한 하고", "gksrmf-90"]
     if toolkit != "gtk":
         expected += [True, False, plugin]
     protocol = trace.read_bytes()[offset:] if trace.exists() else b""

@@ -16,6 +16,29 @@ const modifiers = new Set([IBus.KEY_Shift_L, IBus.KEY_Shift_R, IBus.KEY_Caps_Loc
 // The Hangul key switches between automatic and plain typing. Terminals start
 // plain: shell commands are short Latin words that often spell Hangul too.
 const plain = [false, true]; // [in a terminal]
+const policies = [];
+const folder = GLib.build_filenamev([GLib.get_user_config_dir(), "auto-hangul-en"]);
+const decoder = new TextDecoder("utf-8", {fatal: true});
+function load(name) {
+    const attrs = "standard::type,standard::size,id::file";
+    try {
+        const file = Gio.File.new_for_path(folder + "/" + name);
+        const info = file.query_info(attrs, Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        const size = info.get_size();
+        if (info.get_file_type() !== Gio.FileType.REGULAR || size > 65536) return null;
+        const stream = file.read(null);
+        try {
+            const opened = stream.query_info(attrs, null);
+            if (opened.get_attribute_string("id::file") !== info.get_attribute_string("id::file")) return null;
+            const data = stream.read_bytes(size + 1, null).get_data();
+            return data.length === size && !data.includes(0) ? decoder.decode(data) : null;
+        } finally {
+            stream.close(null);
+        }
+    } catch (err) {
+        return err.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND) ? "" : null;
+    }
+}
 const blank = IBus.Text.new_from_string("");
 const mode = IBus.Property.new("InputMode", IBus.PropType.NORMAL, blank, "", blank, true, true,
     IBus.PropState.UNCHECKED, IBus.PropList.new());
@@ -42,12 +65,24 @@ function passwordPrompt() {
 
 const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
     _init(properties) {
-        super._init(properties);
+        super._init({ ...properties, has_focus_id: true });
+        this.app = "";
         this.session = new Dubeolsik.TypingSession();
         this.visible = false;
         this.offered = false;
         this.privateField = false;
         this.terminal = false;
+    }
+
+    refresh() {
+        const settings = load("settings.tsv") || "";
+        const learned = settings.startsWith("learning\ton\n") ? load("learned.tsv") : null;
+        const policy = this.session.configure(settings, learned, this.app, this.terminal);
+        const index = Number(this.terminal);
+        if (policy === policies[index]) return;
+        policies[index] = policy;
+        plain[index] = policy.startsWith("off:") || (this.terminal && !policy.startsWith("on:"));
+        this.showMode();
     }
 
     showMode() {
@@ -59,6 +94,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     toggleMode() {
         this.press("break");
+        this.session.resetContext();
         plain[Number(this.terminal)] = !plain[Number(this.terminal)];
         this.showMode();
     }
@@ -72,6 +108,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     vfunc_process_key_event(key, _code, state) {
         if (this.privateField || (state & mod.RELEASE_MASK) || modifiers.has(key)) return false;
+        if (!this.visible) this.refresh();
         if (key === IBus.KEY_Hangul && !(state & shortcuts)) {
             this.toggleMode();
             return true;
@@ -83,8 +120,12 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         }
         let action = "break";
         if (!(state & shortcuts)) {
-            if (key < 128 && /^[a-z]$/i.test(String.fromCharCode(key))) action = String.fromCharCode(key);
-            else if (key >= 48 && key <= 57) action = "0";
+            if (key < 128 && /^[-a-z.,!?~;:/@_^]$/i.test(String.fromCharCode(key))) action = String.fromCharCode(key);
+            else if ((key >= 48 && key <= 57) || (key >= IBus.KEY_KP_0 && key <= IBus.KEY_KP_9)) action = "0";
+            else if (key === IBus.KEY_KP_Divide) action = "/";
+            else if (key === IBus.KEY_degree || key === 0x10000b0) action = "°";
+            else if ([IBus.KEY_mu, IBus.KEY_Greek_mu, 0x10003bc, 0x10000b5].includes(key)) action = "μ";
+            else if (key === IBus.KEY_ellipsis || key === 0x1002026) action = "…";
             else if (key === IBus.KEY_space) action = state & mod.SHIFT_MASK ? "boundary" : "space";
             else if (key === IBus.KEY_F2) action = "toggle";
             else if (key === IBus.KEY_BackSpace) action = "backspace";
@@ -95,16 +136,25 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     press(action, shift = false) {
         let cursor = -1, before = "";
+        const length = (action === "toggle" || action === "backspace") ? this.session.previousLength : 0;
         if (!this.terminal && this.hasSurrounding &&
-            ((action === "space" && this.visible) || (action === "toggle" && this.session.previousLength))) {
+            ((action === "space" && this.visible) || (length && !this.visible))) {
             const [text, pos, anchor] = this.get_surrounding_text();
             if (text && pos === anchor && pos <= text.get_length()) {
                 cursor = pos;
-                if (action === "toggle" && pos >= this.session.previousLength)
-                    before = GLib.utf8_substring(text.get_text(), pos - this.session.previousLength, pos);
+                if (length && pos >= length)
+                    before = GLib.utf8_substring(text.get_text(), pos - length, pos);
             }
         }
-        const result = this.session.press(action, cursor, before, shift);
+        const result = this.session.pressPreedit(action, cursor, before, shift);
+        if (result.learned && result.learningSettings.startsWith("learning\ton\n") &&
+            load("settings.tsv") === result.learningSettings && load("learned.tsv") === result.learnedBase) {
+            try {
+                Gio.File.new_for_path(folder + "/learned.tsv").replace_contents(
+                    new TextEncoder().encode(result.learned), null, false,
+                    Gio.FileCreateFlags.PRIVATE | Gio.FileCreateFlags.REPLACE_DESTINATION, null);
+            } catch (_) { log("Auto Hangul: could not save correction"); }
+        }
         if (result.remove) this.delete_surrounding_text(-result.remove, result.remove);
         if (result.commit) {
             if (this.visible) this.show("");
@@ -130,6 +180,7 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         if (this.terminal !== (purpose === IBus.InputPurpose.TERMINAL)) {
             this.vfunc_reset();
             this.terminal = !this.terminal;
+            this.refresh();
             this.showMode();
         }
     }
@@ -143,7 +194,15 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
         super.vfunc_set_capabilities(caps);
     }
 
+    vfunc_focus_in_id(_path, client) {
+        this.app = client.replace(/^[^:]+:/, "");
+        this.vfunc_focus_in();
+    }
+
+    vfunc_focus_out_id() { this.vfunc_focus_out(); }
+
     vfunc_focus_in() {
+        this.refresh();
         this.register_properties(properties);
         this.showMode();
     }
@@ -154,13 +213,13 @@ const AutoHangul = GObject.registerClass(class AutoHangul extends IBus.Engine {
 
     vfunc_focus_out() {
         // IBus delivers the visible preedit to the old client in COMMIT mode.
-        this.session.reset();
+        this.session.resetContext();
         this.visible = false;
         this.offer("");
     }
 
     vfunc_reset() {
-        this.session.reset();
+        this.session.resetContext();
         if (this.visible) this.show("");
         this.visible = false;
         this.offer("");

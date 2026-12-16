@@ -13,6 +13,7 @@ typedef struct {
     gboolean offered;
     gboolean private_field;
     gboolean terminal;
+    char *app;
 } AutoEngine;
 typedef IBusEngineClass AutoEngineClass;
 
@@ -21,6 +22,7 @@ G_DEFINE_TYPE(AutoEngine, auto_engine, IBUS_TYPE_ENGINE)
 // The Hangul key switches between automatic and plain typing. Terminals start
 // plain: shell commands are short Latin words that often spell Hangul too.
 static gboolean plain[2] = { FALSE, TRUE }; // [in a terminal]
+static char *policies[2];
 static IBusProperty *mode;
 static IBusPropList *properties;
 
@@ -30,6 +32,20 @@ static void show_mode(AutoEngine *self) {
     ibus_property_set_symbol(mode, ibus_text_new_from_static_string(on ? "A" : "한A"));
     ibus_property_set_label(mode, ibus_text_new_from_static_string(on ? "영문 입력 (한/영 키로 전환)" : "한영 자동 입력 (한/영 키로 전환)"));
     ibus_engine_update_property(IBUS_ENGINE(self), mode);
+}
+
+static void refresh(AutoEngine *self) {
+    gboolean terminal = self->terminal;
+    char *policy = session_policy(self->session, self->app, terminal);
+    if (g_strcmp0(policies[terminal], policy) == 0) {
+        g_free(policy);
+        return;
+    }
+    g_free(policies[terminal]);
+    policies[terminal] = policy;
+    plain[terminal] = g_str_has_prefix(policy, "off:") ||
+        (terminal && !g_str_has_prefix(policy, "on:"));
+    show_mode(self);
 }
 
 static void preedit(AutoEngine *self, const char *text) {
@@ -60,7 +76,7 @@ static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shor
     int cursor = -1;
     const char *before = NULL;
     if (!self->terminal && !shortcut && (engine->client_capabilities & IBUS_CAP_SURROUNDING_TEXT) &&
-        ((key == IBUS_KEY_space && !shift && self->visible) || (key == IBUS_KEY_F2 && !self->visible))) {
+        ((key == IBUS_KEY_space && !shift && self->visible) || ((key == IBUS_KEY_F2 || key == IBUS_KEY_BackSpace) && !self->visible))) {
         IBusText *text = NULL;
         guint pos, anchor;
         ibus_engine_get_surrounding_text(engine, &text, &pos, &anchor);
@@ -86,6 +102,7 @@ static gboolean press(AutoEngine *self, guint key, gboolean shift, gboolean shor
 
 static void toggle_mode(AutoEngine *self) {
     press(self, 0, FALSE, TRUE); // finishes the word
+    session_reset(self->session);
     plain[self->terminal] = !plain[self->terminal];
     show_mode(self);
 }
@@ -97,6 +114,7 @@ static gboolean process_key(IBusEngine *engine, guint key, guint code, guint sta
         IBUS_MOD4_MASK | IBUS_MOD5_MASK | IBUS_SUPER_MASK | IBUS_META_MASK | IBUS_HYPER_MASK;
     if (self->private_field || (state & IBUS_RELEASE_MASK) || session_ignores(key))
         return FALSE;
+    if (!self->visible) refresh(self);
     if (key == IBUS_KEY_Hangul && !(state & shortcuts)) {
         toggle_mode(self);
         return TRUE;
@@ -122,6 +140,7 @@ static void enable(IBusEngine *engine) {
 
 static void focus_in(IBusEngine *engine) {
     ibus_engine_register_properties(engine, properties);
+    refresh((AutoEngine *)engine);
     show_mode((AutoEngine *)engine);
 }
 
@@ -134,6 +153,7 @@ static void content_type(IBusEngine *engine, guint purpose, guint hints) {
     if (self->terminal != (purpose == IBUS_INPUT_PURPOSE_TERMINAL)) {
         clear_session(self, TRUE);
         self->terminal = !self->terminal;
+        refresh(self);
         show_mode(self);
     }
 }
@@ -141,7 +161,29 @@ static void content_type(IBusEngine *engine, guint purpose, guint hints) {
 static void reset(IBusEngine *engine) { clear_session((AutoEngine *)engine, TRUE); }
 static void focus_out(IBusEngine *engine) { clear_session((AutoEngine *)engine, FALSE); }
 
+static void focus_in_id(IBusEngine *engine, const gchar *path, const gchar *client) {
+    (void)path;
+    AutoEngine *self = (AutoEngine *)engine;
+    g_free(self->app);
+    const char *colon = client ? strchr(client, ':') : NULL;
+    self->app = g_strdup(colon ? colon + 1 : client);
+    focus_in(engine);
+}
+
+static void focus_out_id(IBusEngine *engine, const gchar *path) {
+    (void)path;
+    focus_out(engine);
+}
+
+static GObject *construct(GType type, guint n, GObjectConstructParam *params) {
+    for (guint i = 0; i < n; i++)
+        if (!strcmp(params[i].pspec->name, "has-focus-id"))
+            g_value_set_boolean(params[i].value, TRUE);
+    return G_OBJECT_CLASS(auto_engine_parent_class)->constructor(type, n, params);
+}
+
 static void destroy(IBusObject *object) {
+    g_clear_pointer(&((AutoEngine *)object)->app, g_free);
     AutoEngine *self = (AutoEngine *)object;
     JS_FreeValue(js, self->session);
     IBUS_OBJECT_CLASS(auto_engine_parent_class)->destroy(object);
@@ -152,6 +194,9 @@ static void auto_engine_init(AutoEngine *self) {
 }
 
 static void auto_engine_class_init(AutoEngineClass *klass) {
+    G_OBJECT_CLASS(klass)->constructor = construct;
+    klass->focus_in_id = focus_in_id;
+    klass->focus_out_id = focus_out_id;
     klass->process_key_event = process_key;
     klass->set_content_type = content_type;
     klass->enable = enable;
@@ -192,6 +237,8 @@ int main(void) {
     g_object_unref(bus);
     g_object_unref(properties);
     g_object_unref(mode);
+    g_free(policies[0]);
+    g_free(policies[1]);
     core_unload();
     return 0;
 }

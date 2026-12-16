@@ -43,7 +43,7 @@ typedef struct {
     char *shown;      // text still being composed
     char *hint;       // auxiliary text, separate from the document
     gboolean handled; // FALSE: the application gets the key as well
-    int remove;       // verified preceding characters to replace on F2
+    int remove;       // verified preceding characters to replace
 } SessionResult;
 
 static inline gboolean core_load(void) {
@@ -65,8 +65,8 @@ static inline gboolean core_load(void) {
     JSValue global = JS_GetGlobalObject(js);
     JSValue api = JS_GetPropertyStr(js, global, "Dubeolsik");
     session_class = JS_GetPropertyStr(js, api, "TypingSession");
-    press_method = JS_NewAtom(js, "press");
-    reset_method = JS_NewAtom(js, "reset");
+    press_method = JS_NewAtom(js, "pressPreedit");
+    reset_method = JS_NewAtom(js, "resetContext");
     JS_FreeValue(js, api);
     JS_FreeValue(js, global);
     return JS_IsConstructor(js, session_class);
@@ -101,6 +101,8 @@ static inline char *session_take_string(JSValue result, const char *name) {
     return copy;
 }
 
+#include "preferences.h"
+
 // Both frameworks report X11 keysyms. Shift and Caps Lock only change the next key.
 static inline gboolean session_ignores(guint key) {
     return key == 0xffe1 || key == 0xffe2 || key == 0xffe5;
@@ -112,14 +114,21 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
     char letter[] = { (char)key, 0 };
     if (!shortcut) {
         if ((key >= 'A' && key <= 'Z') || (key >= 'a' && key <= 'z')) action = letter;
-        else if (key >= '0' && key <= '9') action = "0"; // numeric boundary, pass the actual key through
+        // Top row and numeric keypad. Only retain the boundary, and let
+        // the application insert the actual digits and slash.
+        else if ((key >= '0' && key <= '9') || (key >= 0xffb0 && key <= 0xffb9)) action = "0";
+        else if (key == 0xffaf) action = "/"; // KP_Divide
+        else if (key == 0xb0 || key == 0x10000b0) action = "°";
+        else if (key == 0xb5 || key == 0x7ec || key == 0x10003bc || key == 0x10000b5) action = "μ";
+        else if (key > 0 && key < 128 && strchr("-.,!?~;:/@_^", key)) action = letter;
+        else if (key == 0x0aae || key == 0x1002026) action = "…";
         else if (key == ' ') action = shift ? "boundary" : "space";
         else if (key == 0xffbf) action = "toggle"; // F2
         else if (key == 0xff08) action = "backspace";
         else if (key == 0xff1b) action = "escape";
     }
     JSValue args[] = { JS_NewString(js, action), JS_NewInt32(js, cursor), JS_UNDEFINED, JS_NewBool(js, shift) };
-    if (key == 0xffbf && !shortcut && surrounding && cursor > 0) {
+    if ((key == 0xffbf || key == 0xff08) && !shortcut && surrounding && cursor > 0) {
         JSValue length = JS_GetPropertyStr(js, session, "previousLength");
         int32_t chars = 0;
         JS_ToInt32(js, &chars, length);
@@ -143,6 +152,7 @@ static inline SessionResult session_press(JSValue session, guint key, gboolean s
     JSValue handled = JS_GetPropertyStr(js, result, "handled");
     SessionResult out = { session_take_string(result, "commit"), session_take_string(result, "text"),
                           session_take_string(result, "hint"), JS_ToBool(js, handled) > 0, 0 };
+    if (key == 32) save_correction(result);
     if (key == 0xffbf) {
         JSValue count = JS_GetPropertyStr(js, result, "remove");
         if (JS_IsNumber(count)) JS_ToInt32(js, &out.remove, count);

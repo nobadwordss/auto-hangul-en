@@ -52,6 +52,24 @@ public:
 
     // Terminals start with the plain keyboard: shell commands are short Latin
     // words that often spell Hangul too. The Hangul key or Ctrl+Space comes back.
+    bool active(Instance *instance) {
+        if (!shown_.empty()) return true;
+        bool terminal = ic_.capabilityFlags().test(CapabilityFlag::Terminal);
+        char *policy = session_policy(session_, ic_.program().c_str(), terminal);
+        const bool off = g_str_has_prefix(policy, "off:");
+        const bool automatic = g_str_has_prefix(policy, "on:");
+        g_free(policy);
+        if (off) {
+            reset();
+            return false;
+        }
+        if (!automatic && leaveTerminal()) {
+            instance->deactivate();
+            return false;
+        }
+        return true;
+    }
+
     bool leaveTerminal() {
         if (terminalSeen_ || !ic_.capabilityFlags().test(CapabilityFlag::Terminal))
             return false;
@@ -124,10 +142,7 @@ public:
             ic->capabilityFlags().testAny(CapabilityFlag::PasswordOrSensitive))
             return;
         State *state = ic->propertyFor(&states_);
-        if (state->leaveTerminal()) {
-            instance_->deactivate(); // the focused input context: this one
-            return;
-        }
+        if (!state->active(instance_)) return;
         if (session_password_prompt()) {
             state->reset(); // never show or send the converted password
             return;

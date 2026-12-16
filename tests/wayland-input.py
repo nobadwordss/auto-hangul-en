@@ -156,7 +156,16 @@ def switch_source(expected):
     raise AssertionError("GNOME did not select " + expected)
 
 
-def replay_corpus(proc):
+def read_result(proc, description):
+    if not select.select([proc.stdout], [], [], 10)[0]:
+        raise RuntimeError(f"Timed out waiting for {description}")
+    line = proc.stdout.readline()
+    if not line:
+        raise RuntimeError(f"Client closed before reporting {description}")
+    return json.loads(line)
+
+
+def replay_corpus(proc, client="GTK"):
     scores = {}
     with open(os.environ["IME_WAYLAND_CASES"]) as src:
         for index, line in enumerate(src, 1):
@@ -166,17 +175,53 @@ def replay_corpus(proc):
                 key(ord(char), False)
                 time.sleep(.003)
             tap(0xff0d)
-            if not select.select([proc.stdout], [], [], 5)[0]:
-                raise RuntimeError(f"GTK did not submit row {index}")
-            actual = json.loads(proc.stdout.readline())
+            actual = read_result(proc, f"{client} row {index}")
             if actual != row["predicted"]:
-                raise AssertionError(f"GTK row {index}: expected {row['predicted']!r}, got {actual!r}")
+                raise AssertionError(f"{client} row {index}: expected {row['predicted']!r}, got {actual!r}")
             score = scores.setdefault(row["group"], [0, 0])
             score[0] += actual == row["text"]
             score[1] += 1
     if not scores:
         raise AssertionError("Empty Wayland corpus")
-    print("GTK corpus, exact original / tested:", scores, flush=True)
+    print(f"{client} corpus, exact original / tested:", scores, flush=True)
+
+
+def check_demo():
+    # Use a plain keyboard so that the demo, not IBus, handles these keys.
+    switch_source("auto-hangul-en-raw")
+    proc = subprocess.Popen([sys.executable, Path(__file__).with_name("wayland-webkit.py")],
+                            stdout=subprocess.PIPE, text=True)
+    try:
+        if read_result(proc, "WebKitGTK focus") is not True:
+            raise RuntimeError("The demo did not focus its input field")
+        time.sleep(.4)
+        if os.environ.get("IME_WAYLAND_CASES"):
+            replay_corpus(proc, "WebKitGTK")
+        for actions, expected in [
+            (["1kgrhk 1kgdmf emfdjTek."], "1kg과 1kg을 들었다."),
+            (["so vhs"], "내 폰"),
+            (["GitHubfkrh"], "GitHub라고"),
+            (["go ", 0xffbf], "해 "),                 # F2 after Space
+            (["1kgrhk", 0xff08, "k"], "1kg과"),      # Backspace and retype
+            (["1galaks", "Shift+F2"], "1gal만"),    # 1g미만 → 1gal만
+            (["Claude", 0xff1b, "gksrmf"], "한글"),  # Escape
+        ]:
+            for action in actions:
+                if action == "Shift+F2":
+                    key(0xffe1, True)
+                    tap(0xffbf)
+                    key(0xffe1, False)
+                elif isinstance(action, int):
+                    tap(action)
+                else:
+                    type_text(action)
+            tap(0xff0d)
+            actual = read_result(proc, "WebKitGTK edit")
+            assert actual == expected, (actions, expected, actual)
+        print("WebKitGTK demo editing passed", flush=True)
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
 
 
 def check(app, hidden=False, korean=False):
@@ -211,15 +256,21 @@ def check(app, hidden=False, korean=False):
                 type_text("sudo dnf upgrade")  # terminals start with plain typing
                 tap(0xff0d)
                 tap(0xff31)  # Hangul
-                type_text("gksrmf")
+                type_text("gksrmf go")
+                tap(0xffbf)  # F2 before Space, without executing a command
+                tap(32)
                 tap(0xff0d)
                 time.sleep(.3)
                 type_text("dkssudgktpdy")  # a password: hidden line
                 tap(0xff0d)
                 time.sleep(.3)
-                type_text("gksrmf")
-                tap(0xff31)  # back to plain typing for the next terminal
-                expected = "sudo dnf upgrade|한글|dkssudgktpdy|한글"
+                type_text("auto-hangul-en off ")
+                for mode in ("off", "on"):
+                    subprocess.run(["linux/auto-hangul-en", mode], check=True, stdout=subprocess.DEVNULL)
+                    type_text("gksrmf ")
+                    time.sleep(.2)
+                subprocess.run(["linux/auto-hangul-en", "default"], check=True, stdout=subprocess.DEVNULL)
+                expected = "sudo dnf upgrade|한글 해 |dkssudgktpdy|auto-hangul-en off gksrmf 한글 "
             elif app == "other-password":
                 # A terminal elsewhere waits for a password; this field cannot tell it apart.
                 import pty, termios
@@ -243,8 +294,9 @@ def check(app, hidden=False, korean=False):
                 type_text("tkdlwm Codexdptjsms")
                 expected = "TV에서 티 |사이즈 Codex에서는"
             elif korean:
-                type_text("gmlstor xl rndlq. vlt whgdk qnxsms dht")
-                expected = "흰색 티 구입. 핏 좋아 붙는 옷"
+                type_text("so vhs ", observe=True)
+                type_text("gmlstor xl rndlq. vlt whgdk qnxsms dht. so vhs", observe=True)
+                expected = "내 폰 흰색 티 구입. 핏 좋아 붙는 옷. 내 폰"
             elif hidden:
                 if app != "password-probe":
                     switch_source("auto-hangul-en-raw")
@@ -305,6 +357,10 @@ def check(app, hidden=False, korean=False):
             if not content_types:
                 raise AssertionError("No native Wayland text-input-v3 content type observed")
             shown = "".join(re.findall(r'\.preedit_string\("([^"]*)', protocol))
+            if korean:
+                messages = re.findall(r'\.preedit_string\("([^"]+)', protocol)
+                if "내 폰" not in messages or "so 폰" in messages:
+                    raise AssertionError(f"{app}: expected live correction before commit: {messages}")
             if app in ("yad", "zenity") and not hidden and not korean:
                 # A compositor can resend the same preedit after a cursor update.
                 messages = re.findall(r'\.preedit_string\("([^"]+)', protocol)
@@ -388,5 +444,7 @@ try:
     assert context.process_key_event(0xff1b, 0, 0)
     assert not context.process_key_event(ord("x"), 0, IBus.ModifierType.META_MASK)
     print("IBus Meta+x passed through", flush=True)
+    if os.environ.get("IME_TEST_WEBKIT") == "1":
+        check_demo()
 finally:
     remote("Stop")

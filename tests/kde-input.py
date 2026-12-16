@@ -107,7 +107,7 @@ def run(name, command, steps, expected, modules):
 def editing():
     type_text("cancel")
     tap("Escape")  # must not close the dialog
-    type_text("claude gksrmf go ")
+    type_text("1kgrhk 1kgdmf emfdjTek. 120mg/dLfmf 4GiBfh claude gksrmf go ")
     tap("F2")
     type_text("Claude Code gkrh go")
     tap("F2")
@@ -118,7 +118,8 @@ def editing():
     type_text("dptj Enterzlfmf cosjfAdptj vlt work 183/76, dudghkzz! TVdptj")
 
 
-EDITED = "claude 한글 해 Claude Code 하고 해 한 Codex에서 Enter키를 채널A에서 핏 work 183/76, 영화ㅋㅋ! TV에서"
+EDITED = ("1kg과 1kg을 들었다. 120mg/dL를 4GiB로 claude 한글 해 Claude Code 하고 해 한 "
+          "Codex에서 Enter키를 채널A에서 핏 work 183/76, 영화ㅋㅋ! TV에서")
 
 
 def fields():

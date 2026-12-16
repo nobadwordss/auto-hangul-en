@@ -83,3 +83,27 @@ fn independent_contexts_and_category_switch() {
     assert!(a.press_key(Key::normal(G), &config).is_empty());
     assert!(!EngineConfig::default().auto_hangul_en);
 }
+
+#[test]
+fn measures_and_chat_survive_native_separators() {
+    let (config, mut engine) = auto();
+    let divide = KeyCode::from_hardware_code(106, true).unwrap();
+    for (keys, expected) in [
+        (vec![One, K, G, R, H, K], "kg과"),
+        (vec![NumTwo, NumZero, NumFive, G, D, M, F], "g을"),
+        (vec![One, Space, M, M, F, H], "mm로"),
+        (vec![One, M, G, Slash, D, L, F, M, F], "dl를"),
+        (vec![NumOne, M, G, divide, D, L, F, M, F], "dl를"),
+        (vec![One, K, G, W, J, D, E, H, F, M, F], "kg정도를"),
+        (vec![T, J, F, W, J, D, Period, S, H, F, M, F], "sh를"),
+        (vec![D, K, S, S, U, D, Period, Period, Space, Z], "ㅋ"),
+    ] {
+        for key in keys {
+            engine.press_key(Key::normal(key), &config);
+            engine.clear_commit();
+        }
+        engine.press_key(Key::normal(Enter), &config);
+        assert_eq!(engine.commit_str(), expected);
+        engine.clear_commit();
+    }
+}

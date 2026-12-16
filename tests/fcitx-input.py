@@ -1,4 +1,6 @@
 """Exercise the installed Fcitx plugin in a private D-Bus session."""
+import os
+from pathlib import Path
 import subprocess
 import time
 from gi.repository import Gio, GLib
@@ -25,12 +27,19 @@ def call(method, signature=None, *args):
     return bus.call_sync(service, path, interface, method, params, None, 0, 3000, None).unpack()
 
 
-def replay(keys, expected):
+def replay(keys, expected, *, keypad=False):
     output = ""
     for key in [*keys, "Return"]:
-        sym = {"Return": 0xff0d, "F2": 0xffbf, "Shift+F2": 0xffbf}.get(key, ord(key[0]))
+        sym = {"Return": 0xff0d, "F2": 0xffbf, "Shift+F2": 0xffbf, "BackSpace": 0xff08}.get(key, ord(key[0]))
         call("SetSurroundingText", "(suu)", output, len(output), len(output))
-        events, handled = call("ProcessKeyEventBatch", "(uuubu)", sym, 0, int(key == "Shift+F2" or (len(key) == 1 and key.isupper())), False, 0)
+        state = int(key == "Shift+F2" or (len(key) == 1 and key.isupper()))
+        if keypad:
+            state |= 1 << 4  # Num Lock
+            if key.isdecimal():
+                sym = 0xffb0 + int(key)
+            elif key in (".", "/"):
+                sym = 0xffae if key == "." else 0xffaf
+        events, handled = call("ProcessKeyEventBatch", "(uuubu)", sym, 0, state, False, 0)
         for kind, value in events:
             if kind == 0:  # CommitString
                 output += value
@@ -39,7 +48,7 @@ def replay(keys, expected):
                 assert offset == -length
                 output = output[:offset]
         if not handled and key != "Return":
-            output += key
+            output = output[:-1] if key == "BackSpace" else output + key
     assert output == expected, (output, expected)
     print("Fcitx passed:", expected)
 
@@ -55,6 +64,14 @@ replay("dudghkz dmddd ddakwdk zzbb aldksb gptzz", "영화ㅋ 응ㅇㅇ ㅇㅇ맞
 replay([*"rkz", "Shift+F2", " "], "가ㅋ ")
 replay("dhsmfdms rmaks go", "오늘은 그만 해")
 replay("EKqnsgo", "따분해")
+replay("1kgrhk 1kgdmf emfdjTek", "1kg과 1kg을 들었다")
+replay("2.5gdmf 120mg/dlfmf 32 mm", "2.5g을 120mg/dl를 32 mm", keypad=True)
+replay("250mLfmf 3GHzfh 5mgTlr", "250mL를 3GHz로 5mg씩")
+replay("dkssud.. z 32 mm", "안녕.. ㅋ 32 mm")
+replay("Windowsdptj Chromedmfh", "Windows에서 Chrome으로")
+replay("120mg/dLfmf 1kgwjdehfmf 4GiBfh", "120mg/dL를 1kg정도를 4GiB로")
+replay("https://en.example.com/ko qhrhtj.xlsfmf", "https://en.example.com/ko 보고서.xls를")
+replay("ATldhkBTlrk tlstprPIC", "A씨와B씨가 신세계IC")
 replay(["g", "o", " ", "F2"], "해 ")
 
 
@@ -91,4 +108,46 @@ def check_private(name, flag):
 
 check_private("Password", 1 << 3)
 check_private("Sensitive", 1 << 36)
+replay("so vhs ", "내 폰 ")
+replay("to branch ", "새 branch ")
+replay("so vhs", "내 폰")
+if os.environ.get("AUTO_HANGUL_PACKAGE_TEST") == "1":
+    def control(*args):
+        return subprocess.check_output(["auto-hangul-en", *args], text=True)
+
+    control("app", "package-test", "off")
+    replay("gksrmf", "gksrmf")
+    control("app", "package-test", "-")
+    control("word", "gksrmf", "한글입력")
+    replay("gksrmf", "한글입력")
+    control("learn", "on")
+    retry = ["g", "o", "BackSpace", "BackSpace", "g", "o", " "]
+    replay(retry, "해 ")
+    assert not control("learn", "list")
+    call("SetCapability", "(t)", 64 | (1 << 36))  # Sensitive
+    call("SetCapability", "(t)", 64)
+    replay(retry, "해 ")
+    assert not control("learn", "list"), "First vote crossed a sensitive field"
+    replay(retry, "해 ")
+    assert control("learn", "list") == "go\t해\n"
+    control("learn", "clear")
+    records = Path(os.environ["XDG_CONFIG_HOME"]) / "auto-hangul-en/learned.tsv"
+    for data in (b"go\tgo\x00\n", b"\xff", b"x" * 65537):
+        records.write_bytes(data)
+        replay(["g", "o", "F2", " "], "해 ")
+        assert records.read_bytes() == data
+        records.unlink()
+    replay(["g", "o", "F2", " "], "해 ")
+    assert control("learn", "list") == "go\t해\n"
+    replay("go", "해")
+    control("learn", "off")
+    replay("go", "go")
+    control("word", "gksrmf", "-")
+    control("app", "@terminal", "off")
+    call("SetCapability", "(t)", 64 | (1 << 32))  # Terminal
+    replay("gksrmf", "gksrmf")
+    control("app", "@terminal", "on")
+    replay("gksrmf", "한글")
+    replay("so vhs ", "so 폰 ")  # Never edit a previous shell word.
+    replay(["g", "o", "F2", " "], "해 ")
 call("DestroyIC")

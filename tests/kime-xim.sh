@@ -80,7 +80,7 @@ test_xterm() {
     echo "Preedit width: $short -> $long"
     (( long > short ))
     send_keys key Escape
-    send_keys type 'gksrmf hello gksrmf'
+    send_keys type '1kgrhk 1kgdmf emfdjTek. 120mg/dLfmf 4GiBfh gksrmf hello gksrmf'
     send_keys key F2 space
     send_keys type Codex
     send_keys key shift+space
@@ -101,7 +101,7 @@ test_xterm() {
     send_keys key Return
     wait "$client"
     cat "$RESULT/normal" "$RESULT/password" "$RESULT/again"
-    test "$(cat "$RESULT/normal")" = '한글 hello gksrmf Codex에서 한 하고 gpt gpt가 헷갈려요 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ'
+    test "$(cat "$RESULT/normal")" = '1kg과 1kg을 들었다. 120mg/dL를 4GiB로 한글 hello gksrmf Codex에서 한 하고 gpt gpt가 헷갈려요 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ'
     test "$(cat "$RESULT/password")" = 'gksrmf-90'
     test "$(cat "$RESULT/again")" = '한글'
     if xdotool search --onlyvisible --class '^kime$' >/dev/null; then

@@ -8,6 +8,10 @@ mkdir -m 700 -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME"
 export GSK_RENDERER=cairo GTK_A11Y=none GDK_BACKEND=x11 GSETTINGS_BACKEND=memory
 unset WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS AT_SPI_BUS_ADDRESS
 dbus-run-session -- xvfb-run -a bash -euo pipefail <<'SESSION'
+if [[ -z ${KIME_RUN_GTK:-} ]]; then
+    # Exercise the in-tree settings command together with the staged modules.
+    export PATH="$PWD/linux:$PATH"
+fi
 for version in 3 4; do
     "${KIME_RUN_GTK:-linux/kime/run-gtk}" "$version" "${PYTHON:-python3}" - "$version" > "$XDG_RUNTIME_DIR/result" <<'PY' &
 import gi, sys
@@ -52,7 +56,33 @@ PY
     window=$(timeout 10 xdotool search --sync --onlyvisible --name "^Kime-test-$version$" | head -n1)
     xdotool windowfocus --sync "$window"
     sleep .3
-    xdotool type --delay 32 "gksrmf hello "
+    prefix=""
+    if [[ -z ${KIME_RUN_GTK:-} || $KIME_RUN_GTK == /usr/bin/kime-auto-hangul-en ]]; then
+        auto-hangul-en off >/dev/null
+        xdotool type --delay 35 "gksrmf "
+        auto-hangul-en on >/dev/null
+        auto-hangul-en word gksrmf 한글입력 >/dev/null
+        xdotool type --delay 35 "gksrmf "
+        auto-hangul-en word gksrmf - >/dev/null
+        auto-hangul-en learn on >/dev/null
+        xdotool type --delay 35 ". go"
+        xdotool key 68 space
+        sleep .2
+        [[ $(auto-hangul-en learn list) == $'go\t해' ]]
+        auto-hangul-en learn clear
+        records="$XDG_CONFIG_HOME/auto-hangul-en/learned.tsv"
+        printf 'go\tgo\0\n' > "$records"
+        xdotool type --delay 35 ". go"
+        xdotool key 68 space
+        sleep .2
+        "${PYTHON:-python3}" -c 'import pathlib, sys; assert pathlib.Path(sys.argv[1]).read_bytes() == b"go\tgo\0\n"' "$records"
+        auto-hangul-en learn clear
+        auto-hangul-en learn off >/dev/null
+        prefix="gksrmf 한글입력 . 해 . 해 "
+    fi
+    xdotool type --delay 32 "1kgrhk 1kgdmf emfdjTek. 120mg"
+    xdotool key KP_Divide
+    xdotool type --delay 32 "dlfmf 4GiBfh gksrmf hello "
     xdotool type --delay 32 "gksrmf"
     # Xvfb's F2 is keycode 68. Resolving the name with xdotool on
     # Ubuntu 26.04 also presses Alt, which changes the shortcut.
@@ -64,7 +94,7 @@ PY
     xdotool type --delay 25 rkz
     xdotool key shift+68 space
     xdotool key Return
-    expected='한글 hello gksrmf Codex에서 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ '
+    expected=$prefix'1kg과 1kg을 들었다. 120mg/dl를 4GiB로 한글 hello gksrmf Codex에서 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ '
     private_cases=3
     if [[ $version == 4 ]]; then private_cases=4; fi
     for ((i = 0; i <= private_cases; ++i)); do
