@@ -81,8 +81,12 @@ PY
         prefix="gksrmf 한글입력 . 해 . 해 "
     fi
     xdotool type --delay 32 "1kgrhk 1kgdmf emfdjTek. 120mg"
-    xdotool key KP_Divide
-    xdotool type --delay 32 "dlfmf 4GiBfh gksrmf hello "
+    # Use the Xvfb hardware codes for keypad divide and main slash.
+    # Resolving KP_Divide by name can inject modifiers on Ubuntu 26.04.
+    xdotool key 106
+    xdotool type --delay 32 "dlfmf 100mg"
+    xdotool key 61
+    xdotool type --delay 32 "dLfmf 4GiBfh gksrmf hello "
     xdotool type --delay 32 "gksrmf"
     # Xvfb's F2 is keycode 68. Resolving the name with xdotool on
     # Ubuntu 26.04 also presses Alt, which changes the shortcut.
@@ -94,7 +98,7 @@ PY
     xdotool type --delay 25 rkz
     xdotool key shift+68 space
     xdotool key Return
-    expected=$prefix'1kg과 1kg을 들었다. 120mg/dl를 4GiB로 한글 hello gksrmf Codex에서 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ '
+    expected=$prefix'1kg과 1kg을 들었다. 120mg/dl를 100mg/dL를 4GiB로 한글 hello gksrmf Codex에서 영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ 한글API와SDK를 한글abc를 가ㅋ '
     private_cases=3
     if [[ $version == 4 ]]; then private_cases=4; fi
     for ((i = 0; i <= private_cases; ++i)); do
