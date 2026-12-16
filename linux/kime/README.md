@@ -6,14 +6,14 @@
 
 ## 1. 설치 파일 하나 받기
 
-[정식 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases/tag/v1.0.2)에서 `kime-auto-hangul-en`으로 시작하는 파일을 고르세요. 아래 링크는 모두 x86_64(amd64)용입니다.
+[정식 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases/tag/v1.1.0)에서 `kime-auto-hangul-en`으로 시작하는 파일을 고르세요. 아래 링크는 모두 x86_64(amd64)용입니다.
 
 | 배포판 | 다운로드 |
 | --- | --- |
-| Fedora 45 | [Kime RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en-1.0.2-1.fc45.x86_64.rpm) |
-| Ubuntu 24.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en_1.0.2-1ubuntu24.04_amd64.deb) |
-| Ubuntu 26.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en_1.0.2-1ubuntu26.04_amd64.deb) |
-| Debian 13 | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/kime-auto-hangul-en_1.0.2-1debian13_amd64.deb) |
+| Fedora 45 | [Kime RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en-1.1.0-1.fc45.x86_64.rpm) |
+| Ubuntu 24.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en_1.1.0-1ubuntu24.04_amd64.deb) |
+| Ubuntu 26.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en_1.1.0-1ubuntu26.04_amd64.deb) |
+| Debian 13 | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en_1.1.0-1debian13_amd64.deb) |
 
 ## 2. 설치하기
 
@@ -22,14 +22,14 @@
 **Fedora 45**
 
 ```sh
-sudo dnf install ./kime-auto-hangul-en-1.0.2-1.fc45.x86_64.rpm
+sudo dnf install ./kime-auto-hangul-en-1.1.0-1.fc45.x86_64.rpm
 ```
 
 **Ubuntu 24.04·26.04 또는 Debian 13**
 
 ```sh
 . /etc/os-release
-sudo apt install "./kime-auto-hangul-en_1.0.2-1${ID}${VERSION_ID}_amd64.deb"
+sudo apt install "./kime-auto-hangul-en_1.1.0-1${ID}${VERSION_ID}_amd64.deb"
 ```
 
 ## 3. 첫 입력 확인하기
@@ -128,13 +128,13 @@ zenity --version
 
 ### 소스 받기와 빌드
 
-아래 명령은 홈 폴더에 소스 ZIP을 내려받고 압축을 풉니다. 이미 [소스 ZIP](https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.0.2.zip)을 풀었다면 `Makefile`과 `linux`가 보이는 폴더에서 `make kime`만 실행하세요.
+아래 명령은 홈 폴더에 소스 ZIP을 내려받고 압축을 풉니다. 이미 [소스 ZIP](https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.1.0.zip)을 풀었다면 `Makefile`과 `linux`가 보이는 폴더에서 `make kime`만 실행하세요.
 
 ```sh
 cd "$HOME" &&
-curl -fL https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.0.2.zip -o auto-hangul-en-1.0.2.zip &&
-unzip -q auto-hangul-en-1.0.2.zip &&
-cd auto-hangul-en-1.0.2 &&
+curl -fL https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.1.0.zip -o auto-hangul-en-1.1.0.zip &&
+unzip -q auto-hangul-en-1.1.0.zip &&
+cd auto-hangul-en-1.1.0 &&
 make kime
 ```
 

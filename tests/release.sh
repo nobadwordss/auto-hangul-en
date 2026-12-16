@@ -22,7 +22,13 @@ check_release() {
     done
     bash "$root/packaging/release.sh" "$input" >/dev/null
     grep -Fq "v$input $kind" notes.md
-    if [[ $input == 1.0.2 ]]; then
+    if [[ $input == 1.1.0 ]]; then
+        test -s "$root/assets/typing-1.1.0.png"
+        grep -Fq "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$input/assets/typing-1.1.0.png" notes.md
+        grep -Fq "/blob/v$input/docs/accuracy.ko.md" notes.md
+        grep -Fq '95.93%' notes.md
+    fi
+    if [[ $input == 1.0.2 || $input == 1.1.0 ]]; then
         grep -Fq "kime-auto-hangul-en" notes.md
         grep -Fq "Shift+F2" notes.md
         grep -Fq "/blob/v$input/linux/kime/README.md" notes.md
@@ -34,6 +40,7 @@ check_release() {
     done
 }
 
+check_release 1.1.0 1.1.0 '정식 릴리스' '--latest'
 check_release 1.0.2 1.0.2 '정식 릴리스' '--latest'
 check_release 1.1.0-beta.1 '1.1.0~beta.1' '베타 버전' '--prerelease --latest=false'
 check_release 1.1.0-rc.2 '1.1.0~rc.2' '출시 후보' '--prerelease --latest=false'

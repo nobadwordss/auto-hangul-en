@@ -22,7 +22,7 @@ bash packaging/container.sh debian:13 "$version"
 
 | 태그 예시 | GitHub Releases | RPM·DEB 버전 |
 | --- | --- | --- |
-| `v1.0.2` | 정식 릴리스로 공개하고 **Latest**로 지정 | `1.0.2` |
+| `v1.1.0` | 정식 릴리스로 공개하고 **Latest**로 지정 | `1.1.0` |
 | `v1.1.0-beta.1` | 베타 버전으로 공개하고 기존 Latest 유지 | `1.1.0~beta.1` |
 | `v1.1.0-rc.1` | 출시 후보로 공개하고 기존 Latest 유지 | `1.1.0~rc.1` |
 
@@ -55,7 +55,7 @@ git push origin "refs/tags/v$version"
   db=$(mktemp -d)
   trap 'rm -rf -- "$db"' EXIT
   rpmkeys --dbpath "$db" --import auto-hangul-en.asc
-  rpmkeys --dbpath "$db" --define '_pkgverify_level all' --checksig --verbose ibus-auto-hangul-en-1.0.2-1.fc45.x86_64.rpm
+  rpmkeys --dbpath "$db" --define '_pkgverify_level all' --checksig --verbose ibus-auto-hangul-en-1.1.0-1.fc45.x86_64.rpm
 )
 ```
 
@@ -64,7 +64,7 @@ git push origin "refs/tags/v$version"
 ```sh
 (
   set -e
-  file=ibus-auto-hangul-en_1.0.2-1ubuntu24.04_amd64.deb
+  file=ibus-auto-hangul-en_1.1.0-1ubuntu24.04_amd64.deb
   keyring=$(mktemp)
   trap 'rm -f "$keyring"' EXIT
   gpg --dearmor < auto-hangul-en.asc > "$keyring"
@@ -89,4 +89,4 @@ git push origin "refs/tags/v$version"
 
 [준비 단계](kime/prepare.sh)는 고정한 Rust 컨테이너에서 Kime 3.2.0의 SHA-256을 확인하고 패치를 적용합니다. 앱 모듈에 필요한 Cargo 의존 소스를 묶어 오프라인으로 빌드합니다. 각 배포판에서 제공하는 GTK 및 Qt 헤더로 모듈을 컴파일합니다. Fedora에서는 Rust 엔진도 다시 빌드하며 DEB는 준비 단계의 정적 엔진을 사용합니다.
 
-[소스 RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.0.2/auto-hangul-en-1.0.2-1.fc45.src.rpm)에 전체 프로젝트와 의존 소스를 포함한 `kime-3.2.0.tar.gz`가 함께 들어 있습니다. 소스 RPM을 빈 폴더에서 `rpm2cpio 파일명.src.rpm | cpio -id`로 풀면 두 소스 압축 파일과 RPM spec을 얻습니다. `kime-3.2.0` 폴더에서 [engine.sh](kime/engine.sh)로 엔진을 빌드하고 프로젝트에서 [install.sh](kime/install.sh)로 모듈을 패키지용 임시 경로에 설치합니다. 빌드 전체를 재현하려면 위의 배포판별 컨테이너 명령을 사용하세요.
+[소스 RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/auto-hangul-en-1.1.0-1.fc45.src.rpm)에 전체 프로젝트와 의존 소스를 포함한 `kime-3.2.0.tar.gz`가 함께 들어 있습니다. 소스 RPM을 빈 폴더에서 `rpm2cpio 파일명.src.rpm | cpio -id`로 풀면 두 소스 압축 파일과 RPM spec을 얻습니다. `kime-3.2.0` 폴더에서 [engine.sh](kime/engine.sh)로 엔진을 빌드하고 프로젝트에서 [install.sh](kime/install.sh)로 모듈을 패키지용 임시 경로에 설치합니다. 빌드 전체를 재현하려면 위의 배포판별 컨테이너 명령을 사용하세요.
