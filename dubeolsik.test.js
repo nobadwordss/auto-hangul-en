@@ -623,6 +623,54 @@ test("채팅 자모와 받침은 Shift+F2로 양방향 교정하고, F2는 영�
   }
 });
 
+test("숫자 뒤 영문 단위에 한글 조사를 바로 붙인다", () => {
+  for (const text of ["1kg과 1kg을 들었다", "250mL를", "5mg씩", "10cm로", "2.5 kg에서",
+    "30ml와", "1KG은", "60fps까지", "100mg을", "1kgraph"]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+  const s = new TypingSession();
+  s.press("1");
+  assert.deepEqual(typeShifted(s, "kgrhk").map(step => step.text), ["k", "kg", "kgㄱ", "kg고", "kg과"]);
+  assert.equal(s.press("toggle").text, "kgrhk");
+  assert.equal(s.press("toggle").text, compose("kgrhk"));
+  assert.equal(s.press("toggle").text, "kg과");
+  assert.equal(s.press("space", 1).commit, "kg과 ");
+  s.press("5");
+  assert.equal(typeShifted(s, "mLfmf").at(-1).text, "mL를");
+  assert.equal(s.press("break").commit, "mL를");
+});
+
+test("한 글자 단위, 전기·전자 단위와 기호 뒤에도 조사를 구분한다", () => {
+  for (const unit of "g m L l t s h W V A °C °F kW kWh Wh MHz GHz μm μg µg m² m³ kHz mA mAh mV kV".split(" ")) {
+    for (const suffix of ["에", "도", "씩", "는", "을", "과", "로", "짜리", "까지"]) {
+      const text = "2.5 " + unit + suffix;
+      const s = new TypingSession();
+      assert.equal(typeInto(s, text) + s.press("break").commit, text);
+    }
+  }
+  for (const text of ["1조", "2조를", "1시간", "30초", "1st", "1m는", "1ms는", "3GHz로", "1L씩"]) {
+    const s = new TypingSession();
+    const steps = typeShifted(s, keysOf(text));
+    if (/[A-Za-z]/.test(text)) assert.equal(steps.at(-1).text, text.replace(/^\d+/, ""));
+    assert.equal(s.press("break").commit, text.replace(/^\d+/, ""));
+  }
+});
+
+test("숫자 없는 단위 표기와 조사, 같은 키를 쓰는 한글을 구분한다", () => {
+  for (const text of [
+    "단위는 MHz와 GHz", "킬로그램은 kg으로", "mg을 kg으로", "길이는 cm로", "mL와 dL를",
+    "kWh까지", "mg/dL로", "mmHg를", "pH가", "dB로", "dBm으로", "kPa를", "THz와 kHz",
+    "이 이야기는 유로와 조를 쓴다", "쪼개서", "유와 이", "USA", "GBs",
+  ]) assert.equal(replayPreedit(text), text);
+  for (const [symbol, korean] of [["dB", "유"], ["dL", "이"]]) {
+    const s = new TypingSession();
+    assert.equal(typeShifted(s, symbol).at(-1).text, symbol);
+    assert.equal(s.press("toggle").text, korean);
+    assert.equal(s.press("toggle").text, symbol);
+  }
+});
+
 test("한글 다음의 감정 표현과 영문 약어, 단위, 기술 용어 구분", () => {
   for (const text of ["안녕 ㅠㅜ", "안녕 ㅜㅠ", "안녕 ㅋㅎ", "안녕 ㅎㅋ", "32 mm", "이십오kg",
     "ss에서", "dd에서", "gptㅋㅋ", "GitHubㅎㅎ", "chatgptㅠㅠ", "부엌에서", "들녘에"]) {
@@ -634,6 +682,138 @@ test("한글 다음의 감정 표현과 영문 약어, 단위, 기술 용어 구
   }
 });
 
+// Exercise the same pass-through punctuation and physical Shift chords as
+// native engines. Compare the entire document, including committed spaces.
+function replayPreedit(text, checkEdits = false) {
+  const session = new TypingSession();
+  const steps = [];
+  let output = "";
+  const press = key => session.pressPreedit(key === " " ? "space" : key, key === " " ? output.length : -1,
+    "", /^[A-Z]$/.test(key));
+  for (const key of keysOf(text)) {
+    const r = press(key);
+    assert.ok(!r.remove);
+    output += r.commit + (r.handled ? "" : key);
+    if (checkEdits) {
+      if (session.raw) steps.push({ key, text: r.text, hint: r.hint });
+      else steps.length = 0;
+    }
+  }
+  if (checkEdits) {
+    assert.equal(output + steps.at(-1).text, text);
+    assert.equal(output + session.currentWord().text, text);
+    // Keep the first letter of the active run so the preceding quantity
+    // and any committed symbols stay outside the edit.
+    function checkStep(result, expected) {
+      assert.equal(result.text, expected.text, text);
+      assert.equal(result.hint, expected.hint, text);
+      assert.ok(!result.commit && !result.remove && result.handled, text);
+    }
+    for (let i = steps.length - 1; i > 0; i--) checkStep(press("backspace"), steps[i - 1]);
+    for (const step of steps.slice(1)) checkStep(press(step.key), step);
+    if (session.currentWord().language === "mixed") {
+      const raw = session.raw;
+      assert.equal(press("toggle").text, raw, text);
+      press("toggle");
+      assert.equal(output + press("toggle").text, text);
+    }
+  }
+  return output + session.pressPreedit("break").commit;
+}
+
+// The IME should preserve the user's choice even if another particle
+// would be more idiomatic for a particular name or pronunciation.
+test("영문 이름, 약어, 숫자로 끝나는 이름에 사용자가 입력한 조사를 그대로 붙인다", () => {
+  const names = (
+    "Google Chrome Firefox Windows macOS Safari Opera Edge Internet Explorer YouTube Facebook " +
+    "Instagram KakaoTalk NAVER Daum Tistory Android iOS iPadOS Linux Debian Fedora Ubuntu GNOME KDE " +
+    "LibreOffice Microsoft Office Excel PowerPoint Word Hangul Notepad Illustrator Inkscape TypeScript " +
+    "JavaScript PowerShell VisualStudio IntelliJ Slack Discord Zoom Teams GitHub GitLab OpenAI ChatGPT " +
+    "Gemini Claude Anthropic Apple Samsung LG Python Rust Go Swift GIMP GTK GNOMEBuilder Qt QuickJS " +
+    "GJS Wayland XWayland Xorg KWin Sway Kime IBus Fcitx Fcitx5 Spotify Netflix Docker Redis MongoDB " +
+    "Kubernetes SQLite PostgreSQL MySQL WebSocket Supabase Cloudflare AWS Amazon Calendar Gmail Drive " +
+    "OneDrive Dropbox VSCode Adobe Photoshop LinuxMint JetBrains Keynote TextEdit"
+  ).split(" ");
+  const endings = "를 을 에서 로 으로 만 과 와 에 도 부터 까지 은 는 이 가 처럼 의 라고 입니다".split(" ");
+  assert.equal(new Set(names).size, names.length);
+  for (const name of names) {
+    assert.equal(replayPreedit(name), name);
+    for (const ending of endings) assert.equal(replayPreedit(name + ending, true), name + ending);
+  }
+});
+
+test("단위와 뒤따르는 수량 표현을 모두 보존하고 숫자·기호를 한 번만 입력", () => {
+  const units = (
+    "g kg mg ng μg µg ug mcg L l mL ml dL μL t s h W V A J N K °C °F kW kWh Wh MHz GHz kHz mA mAh mV kV " +
+    "m mm cm km nm um μm m² m³ mg/dL mg/dl g/L kg/m³ km/h m/s m/s² ms ns μs us KB MB GB TB KiB MiB GiB TiB " +
+    "MB/s Mbps Gbps kbps bps fps RPM dB dBm Pa kPa mmHg cc kcal yd ft oz lb lbs " +
+    "in mi ha pg GAL ps fs sec min hr hrs kmh kph mph THz PB PiB bit byte bytes kbit Tbps px pt dpi ppi " +
+    "MW GW MWh GWh kVA Vdc cal kJ kN kgf hPa MPa mbar bar psi atm cmHg ppm ppb mol mmol umol nmol " +
+    "mEq lux lm B Ah Wp kWp dBA dBi IU CFU pH mmol/L kcal/kg mg/kg km/L km/s bit/s μmol μA μV μW"
+  ).split(" ");
+  const endings = (
+    "과 와 을 를 이 가 은 는 의 에 도 만 로 에서 으로 에는 에도 으로는 에서는 으로부터 부터 까지 씩 당 쯤 가량 " +
+    "짜리 정도 이하 이상 미만 초과 안팎 짜리를 가량씩 정도면 대의 이상을 단위로 씩이나 당으로 씩만 당은 용으로 정도는 안팎으로 " +
+    "뿐 뿐이다 일 남짓 정도였어요 정도밖에 이내 내외 전후 미만인 이상인 짜리였어요 마다 조차 보다도 까지도 에서부터"
+  ).split(" ");
+  assert.equal(new Set(units).size, units.length);
+  assert.equal(new Set(endings).size, endings.length);
+  for (const quantity of ["1", "2.5 "]) {
+    for (const unit of units) {
+      for (const ending of endings) {
+        const text = quantity + unit + ending;
+        assert.equal(replayPreedit(text, true), text);
+      }
+    }
+  }
+  for (const text of [
+    "1kg과 1kg을 들었다.", "1kg을들었다", "10kg씩먹었다", "3d영화", "2.5 kg정도면", "200mg/dL에서 100mg/dL로",
+    "3월 1일에 1시간 30분", "1조를", "1이", "1승 1무 2패", "3주간 1개월씩", "2층 3호", "1분에 10번씩",
+    "길이는 mm 단위", "전력 W", "1st 2nd 3rd 4th", "1kgraph", "5GHz까지 3.5mm로",
+    "5kg일 때", "1유로와 2유로를 60dB로", "1g미만", "2gal씩", "1휴일 1유용한 1휴대전화",
+    "1모 2조 3시 4월 5분 6시간 7세 8위 9호", "2.5kg정도였는데요", "10μmol/L에",
+  ]) assert.equal(replayPreedit(text), text);
+});
+
+test("단위에 이어서 서술어를 입력하거나 지울 때 조합 중인 한글 유지", () => {
+  const session = new TypingSession();
+  const steps = typeShifted(session, keysOf("1kg을들었다"));
+  assert.deepEqual(steps.slice(6).map(r => r.text), [
+    "kg을ㄷ", "kg을드", "kg을들", "kg을들ㅇ", "kg을들어", "kg을들었", "kg을들었ㄷ", "kg을들었다",
+  ]);
+  for (const step of steps.slice(3, -1).reverse()) assert.equal(session.press("backspace").text, step.text);
+});
+
+test("단위가 겹치면 Shift+F2로 다른 경계도 선택 가능", () => {
+  for (const [normal, other] of [["1g미만", "1gal만"], ["1유로", "1db로"]]) {
+    const s = new TypingSession();
+    assert.equal(keysOf(normal), keysOf(other));
+    const steps = typeShifted(s, keysOf(normal));
+    assert.equal(steps.at(-1).text, normal.slice(1));
+    assert.equal(s.press("toggle", -1, "", true).text, other.slice(1));
+    assert.equal(s.press("break").commit, other.slice(1));
+  }
+});
+
+test("대문자 사이의 한글과 Shift로 입력한 ㅖ, ㅆ을 구별", () => {
+  for (const text of [
+    "신세계IC", "세계PC", "예PC", "카카오톡PC버전", "강원영동MBC", "맥OS에서", "서울PPT로", "문서PDF를",
+    "A씨와B씨가", "A와B는", "앱A와앱B를", "컨트롤C컨트롤V", "X축Y축", "A와T를",
+    "TV에서봤는데", "CD샀던", "같았습니다", "여의도cgv에서", "지금ocn에서", "크리스틴을", "토사구팽은",
+    "Nick님이", "Sarah님", "Mary가", "night을", "e편한세상", "x파일", "Network", "Framework", "Denmark",
+  ]) assert.equal(replayPreedit(text), text);
+  const raw = keysOf("A씨와B씨가");
+  assert.deepEqual(candidate(raw).englishSpans.map(s => raw.slice(s.start, s.start + s.length)), ["A", "B"]);
+});
+
+test("URL과 확장자 뒤 조사, 마침표 뒤의 한국어 문장, 감정 표현", () => {
+  for (const text of [
+    "https://en.example.com/ko", "https://example.com/한글", "hello@en.example.co.kr", "https://example.com에서",
+    "테스트.sh를", "기록.md로", "보고서.xlsx를", "file.xls", "lib.so 파일", "한글.두 사람", "그래.내용이 좋아",
+    "좋아.내가", "안녕.. ㅋ", "고마워 ㅠ_ㅠ", "어제도 ㅡ.ㅡ", "고마워^^ㅋ", "파일.sh 다음은 노래",
+  ]) assert.equal(replayPreedit(text), text);
+});
+
 test("조합 미리보기가 영문 확정과 다를 때도 자모 경계 선택", () => {
   const s = new TypingSession();
   const steps = typeShifted(s, "rkz");
@@ -641,4 +821,491 @@ test("조합 미리보기가 영문 확정과 다를 때도 자모 경계 선택
   assert.equal(s.press("toggle", -1, "", true).text, "가ㅋ");
   assert.equal(s.press("boundary").commit, "가ㅋ");
   assert.equal(s.press("break").commit, "");
+});
+
+test("reconsider one verified, adjacent word without touching other text", () => {
+  function replay(text, enabled = true) {
+    const session = new TypingSession();
+    let output = "😀 ";
+    for (const key of keysOf(text + " ")) {
+      const r = session.press(key === " " ? "space" : key, enabled ? [...output].length : -1, enabled ? output : "");
+      output = (r.remove ? output.slice(0, -r.remove) : output) + r.commit + (r.handled ? "" : key);
+    }
+    return output.slice(3).trimEnd();
+  }
+  for (const text of ["내 폰 문제가 좀 있어", "내 폰 새 거야", "내 친구 걍 와", "gh repo list al",
+    "새 branch를 만들었어", "내 github에서 무엇을 해야 할까",
+    "코드 리뷰 끝나면 merge 해 주세요", "sns 계정", "so far", "to be", "go home", "auto-hangul-en on"]) {
+    assert.equal(replay(text), text);
+  }
+  assert.equal(replay("내 폰", false), "so 폰");
+  for (const [pos, before] of [[3, "xx "], [4, " so "], [-1, ""]]) {
+    const s = new TypingSession();
+    typeInto(s, "so");
+    s.press("space", 0);
+    typeInto(s, "폰");
+    assert.equal(s.press("space", pos, before).remove, undefined);
+    typeInto(s, "to");
+    assert.equal(s.press("break").commit, "to");
+  }
+  const s = new TypingSession();
+  typeInto(s, "so");
+  s.press("space", 0);
+  typeInto(s, "폰");
+  const r = s.press("space", 3, "so ");
+  assert.equal(r.remove, 3);
+  assert.equal(s.press("toggle", 4, "내 폰 ").commit, "vhs ");
+  assert.equal(s.press("toggle", 6, "내 vhs ").commit, "폰 ");
+  typeInto(s, "to");
+  assert.equal(s.press("break").commit, "새");
+});
+
+test("personal words, learned corrections and defaults in that order", () => {
+  const s = new TypingSession();
+  const opts = "learning\ton\nmode\tdefault\t1\napp\t@terminal\ton\napp\tvim\toff\n";
+  assert.equal(s.configure(opts, "", "vim", true), "off:1");
+  assert.equal(s.configure(opts, "", "other", true), "on:1");
+  assert.equal(s.configure(opts, "", "other", false), "default:1");
+  typeInto(s, "go");
+  assert.equal(s.press("toggle").text, "해");
+  const { learned } = s.press("space");
+  assert.equal(learned, "go\t해\n");
+  s.configure(opts, learned);
+  typeInto(s, "go");
+  assert.equal(s.press("space").commit, "해");
+  s.configure(opts + "word\tgo\tgo\n", learned);
+  typeInto(s, "go");
+  assert.equal(s.press("toggle").text, "해");
+  assert.equal(s.press("space").learned, undefined);
+  typeInto(s, "go");
+  assert.equal(s.press("space").commit, "go");
+  s.configure("learning\toff\n", learned);
+  typeInto(s, "go");
+  assert.equal(s.press("toggle").text, "해");
+  assert.equal(s.press("space").learned, undefined);
+  s.configure(opts, "");
+  typeInto(s, "go");
+  s.press("toggle");
+  s.press("escape");
+  assert.equal(s.press("space").learned, undefined);
+});
+
+test("developer terms keep particles without stealing common Korean words", () => {
+  for (const text of ["src에 있는 csv로 저장", "slack에 올려 주세요", "git diff에서 확인했어요",
+    "cmd를 열어", "cmd는 되는데 dns를 바꿔", "tmux로", "main에도", "git mv", "sudo rm", "git am", "층", "눈", "운", "그", "울"]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+});
+
+test("F2 choices only learn at an immediate Space and clearing really forgets them", () => {
+  const s = new TypingSession();
+  const enabled = "learning\ton\n";
+  s.configure(enabled, "");
+  typeInto(s, "go");
+  s.press("toggle");
+  s.press("a");
+  assert.equal(s.press("space").learned, undefined);
+  s.reset();
+  typeInto(s, "go");
+  s.press("toggle");
+  assert.equal(s.press("space").learned, "go\t해\n");
+  s.configure(enabled, "");
+  s.reset();
+  typeInto(s, "go");
+  assert.equal(s.press("space").commit, "go");
+  s.configure("word\tgo\t고고\n", "");
+  typeInto(s, "go");
+  assert.equal(s.press("toggle").text, "go");
+  assert.equal(s.press("toggle").text, "해");
+  assert.equal(s.press("toggle").text, "고고");
+  s.press("space", 0);
+  s.configure("mode\toff\t1\n", "");
+  s.configure("mode\ton\t2\n", "");
+  assert.equal(s.press("toggle", 3, "고고 ").remove, undefined);
+});
+
+test("native preedit commits a corrected phrase once without client deletion", () => {
+  function replay(keys, surrounding = true) {
+    const s = new TypingSession();
+    let output = "", shown = "", commits = [];
+    for (const k of keys) {
+      const key = k === " " ? "space" : k;
+      const r = s.pressPreedit(key, surrounding && key === "space" ? output.length : -1);
+      assert.equal(r.remove, undefined);
+      if (r.commit) commits.push(r.commit);
+      output += r.commit + (!r.handled && k.length === 1 ? k : "");
+      shown = r.text;
+    }
+    return { output, shown, commits };
+  }
+  for (const text of [
+    "내 환경에서", "내 작업", "새 탭", "해 볼게요", "걍 가자", "오늘도 걍 가자",
+    "이거 go test", "지금 go home", "이거 so good", "gh pr list", "gh repo clone",
+    "dnf install", "db 연결", "thx for the help", "get rid of", "눈 오는 날",
+    "내 생각", "지금 해 주세요", "유 퀴즈", "솥 뚜껑",
+    "내 폰 새 거야", "내 폰 걍 써", "내 친구 새 차", "gh repo list al",
+  ]) {
+    assert.equal(replay([...keysOf(text), "break"]).output, text);
+  }
+  assert.equal(replay([..."gh pr", "backspace"]).shown, "호 p");
+  assert.equal(replay([..."go ", "toggle", ..."test "]).output, "해 test ");
+  assert.equal(replay("so vh").shown, "so 포");
+  assert.deepEqual(replay("so vhs"), { output: "", shown: "내 폰", commits: [] });
+  assert.equal(replay([..."so vhs", "backspace"]).shown, "so 포");
+  assert.equal(replay([..."so vhs", "backspace", "s"]).shown, "내 폰");
+  assert.equal(replay("so vhsl").shown, "so 포니");
+  assert.equal(replay("so vhsd").shown, "내 폰ㅇ");
+  assert.equal(replay("so vhsdms").shown, "내 폰은");
+  assert.equal(replay([..."so vhs", "toggle"]).shown, "so vhs");
+  assert.equal(replay([..."so vhs", "toggle", "toggle"]).shown, "내 폰");
+  assert.equal(replay([..."so vhs", "escape"]).output, "so ");
+  assert.equal(replay([..."so vhs", "boundary"]).output, "내 폰");
+  assert.equal(replay("so far").shown, "so far");
+  assert.equal(replay("to branch").shown, "새 branch");
+  assert.equal(replay("go wntpdy").shown, "해 주세요");
+  assert.deepEqual(replay([..."so vhs", "break"]), { output: "내 폰", shown: "", commits: ["내 폰"] });
+  assert.deepEqual(replay("so vhs "), { output: "내 폰 ", shown: "", commits: ["내 폰 "] });
+  assert.equal(replay("so vhs ", false).output, "so 폰 ");
+  assert.equal(replay([..."so vhs  to", "break"]).output, "내 폰  to");
+  assert.equal(replay("so far ").output, "so far ");
+  assert.equal(replay("so  ").output, "so  ");
+  assert.equal(replay([..."so ", "backspace"]).output, "so");
+  assert.equal(replay([..."so vh", "escape"]).output, "so ");
+  assert.equal(replay([..."go ", "toggle"]).output, "해 ");
+  const s = new TypingSession();
+  for (const k of "so ") s.pressPreedit(k === " " ? "space" : k, 0);
+  s.reset();
+  assert.equal(s.pressPreedit("break").commit, "");
+});
+
+test("개인 사전은 고정하고 학습한 표기는 뒤 단어로 재판단", () => {
+  function replay(text, learned, settings = "") {
+    const s = new TypingSession();
+    s.configure("learning\ton\n" + settings, learned);
+    let out = "";
+    for (const key of [...keysOf(text), "break"]) {
+      const r = s.pressPreedit(key === " " ? "space" : key, key === " " ? out.length : -1);
+      out += r.commit + (r.handled || key === "break" ? "" : key);
+    }
+    return out;
+  }
+  const saved = "go\t해\nso\t내\nto\t새\ngh\t호\nrm\t그\ndb\t유\n";
+  for (const text of ["해", "내", "새", "go test", "go home", "go outside", "we go home",
+    "해 주세요", "so good", "so far", "내 작업", "내 폰 걍 써", "내 github에서", "to do", "새 탭",
+    "gh pr list", "git rm", "sudo rm", "32 db", "db 연결"]) {
+    assert.equal(replay(text, saved), text);
+  }
+  assert.equal(replay("go test", saved, "word\tgo\t해\n"), "해 test");
+  assert.equal(replay("gh pr", saved, "word\tgh\t호\n"), "호 pr");
+});
+
+test("앞 문맥이 다르면 교정 횟수를 합치지 않고 저장 뒤에도 구분", () => {
+  const s = new TypingSession();
+  const opts = "learning\ton\n";
+  s.configure(opts, "");
+  function retry(prefix) {
+    s.reset();
+    typeInto(s, prefix + "gh");
+    for (const k of ["backspace", "backspace", "g", "h"]) s.pressPreedit(k);
+    return s.pressPreedit("space").learned;
+  }
+  assert.equal(retry(""), undefined);
+  assert.equal(retry("오늘 "), undefined);
+  const saved = retry("오늘 ");
+  assert.equal(saved, "gh\tgh\tko\n");
+  const restored = new TypingSession();
+  restored.configure(opts, saved);
+  for (const [input, expected] of [["오늘 gh", "오늘 gh"], ["gh", "호"], ["hello gh", "hello 호"]])
+    assert.equal(typeInto(restored, input) + restored.press("break").commit, expected);
+});
+
+test("중간에 원래 표기를 확정하거나 F2로 제안을 취소하면 첫 교정 무효", () => {
+  for (const veto of [false, true]) {
+    const s = new TypingSession();
+    s.configure("learning\ton\n", "");
+    for (let i = 0; i < 3; i++) {
+      s.reset();
+      typeInto(s, "go");
+      if (i !== 1 || veto)
+        for (const key of ["backspace", "backspace", "g", "o"]) s.pressPreedit(key);
+      if (i === 1 && veto) assert.equal(s.pressPreedit("toggle").text, "go");
+      assert.equal(s.pressPreedit("space").learned, undefined);
+    }
+  }
+});
+
+test("같은 키 전체를 다시 쳐서 두 번 확정할 때만 양방향 학습", () => {
+  for (const [raw, original, other] of [["go", "go", "해"], ["gh", "호", "gh"]]) {
+    const s = new TypingSession();
+    const opts = "learning\ton\n";
+    s.configure(opts, "");
+    for (let n = 1; n <= 2; n++) {
+      typeInto(s, raw);
+      assert.equal(s.currentWord().text, original);
+      for (const _ of raw) s.pressPreedit("backspace");
+      s.configure(opts, "");
+      typeInto(s, raw);
+      assert.equal(s.currentWord().text, other);
+      const result = s.pressPreedit("space", 0);
+      assert.equal(result.commit, other);
+      assert.equal(result.learned, n === 2 ? raw + "\t" + other + "\n" : undefined);
+      s.pressPreedit("break");
+    }
+    typeInto(s, raw);
+    assert.equal(s.press("break").commit, other);
+  }
+});
+
+test("삭제 도중 남은 접두사는 재입력 후보가 되지 않음", () => {
+  for (const method of ["press", "pressPreedit"]) {
+    const s = new TypingSession();
+    s.configure("learning\ton\n", "");
+    for (let i = 0; i < 2; i++) {
+      for (const key of [..."good", ...Array(4).fill("backspace"), ..."go"]) s[method](key);
+      assert.equal(s.currentWord().text, "go");
+      const result = s[method]("space");
+      assert.equal(result.commit, "go");
+      assert.equal(result.learned, undefined);
+      s[method]("break");
+    }
+  }
+});
+
+test("부분 수정, 다른 철자, 이동, 사전, 학습 해제 시 재입력 제외", () => {
+  for (const [opts, keys, expected] of [
+    ["", ["backspace", "o"], "go"],
+    ["", ["backspace", "backspace", ..."good"], "good"],
+    ["", ["backspace", "backspace", "break", ..."go"], "go"],
+    ["", ["backspace", "backspace", ..."go", "toggle"], "go"],
+    ["word\tgo\t고고\n", ["backspace", "backspace", ..."go"], "고고"],
+    ["learning\toff\n", ["backspace", "backspace", ..."go"], "go"],
+  ]) {
+    const s = new TypingSession();
+    s.configure("learning\ton\n" + opts, "");
+    typeInto(s, "go");
+    for (const key of keys) s.pressPreedit(key);
+    assert.equal(s.pressPreedit("break").commit, expected);
+  }
+});
+
+test("공백 뒤에는 직접 확정한 단어의 삭제 위치와 남은 글자를 매번 확인", () => {
+  for (const [raw, output, expected, mismatch] of [
+    ["go", "go", "해", false], ["al", "미", "al", false], ["al", "미", "미", true],
+  ]) {
+    const s = new TypingSession();
+    s.configure("learning\ton\n", "");
+    typeInto(s, raw);
+    let text = s.pressPreedit("space", 0).commit;
+    if (!text) text = s.pressPreedit("backspace").commit;
+    assert.equal(text.trimEnd(), output);
+    while (text) {
+      const r = s.pressPreedit("backspace", text.length, mismatch && text.length === 1 ? "x" : text);
+      assert.equal(r.handled, false);
+      text = text.slice(0, -1);
+    }
+    typeInto(s, raw);
+    assert.equal(s.pressPreedit("break").commit, expected);
+  }
+});
+
+test("gmail 입력 중 gmai와 마지막 글자 삭제 시 영문 유지", () => {
+  for (const raw of ["gmail", "Gmail"]) {
+    const s = new TypingSession();
+    const steps = Array.from(raw, key => s.pressPreedit(key).text);
+    assert.deepEqual(steps.slice(-2), [raw.slice(0, -1), raw]);
+    assert.equal(s.pressPreedit("backspace").text, raw.slice(0, -1));
+    assert.equal(s.pressPreedit("l").text, raw);
+    assert.equal(s.pressPreedit("space", 0).commit, raw + " ");
+  }
+  assert.equal(candidate("gm").text, "흐");
+  assert.equal(candidate("gma").text, "흠");
+});
+
+test("영문 이름, 한 글자 표기, 일반 한국어와 영어를 구분", () => {
+  for (const text of [
+    "Windows에서 Chrome으로 열었다", "Google에서 iPhone으로", "iOS와Android에서", "카카오톡PC버전",
+    "A씨가 T셔츠를", "SK하이닉스", "X축과 Y축을", "3D프린터를", "4K화면에서", "5G요금제도",
+    "1kg짜리를 2개", "500mL씩만", "몇 mm", "수십 kg을", "1조를", "어제 어부는 팽이를", "뉘다", "틔다",
+    "Two Systems", "Try", "Al", "Fortier", "Word와 Excel에서", "network", "landmark", "Windows",
+  ]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+});
+
+test("마침표 다음 채팅 자모와 영문, 숫자 뒤의 mm를 구분", () => {
+  for (const text of [
+    "안녕.. ㅋ", "왜 그래 ㅡㅡ", "그렇구나...ㅠ", "그렇구나! ㅜ", "오늘은 ㅉㅉ", "이건. so", "이건. go",
+    "길이는 mm 단위", "32 mm", "음... 5mm를", "year.mm", "test. z", "file.m",
+  ]) {
+    const s = new TypingSession();
+    assert.equal(typeInto(s, text) + s.press("break").commit, text);
+  }
+  for (const action of ["break", "escape", "backspace", "boundary"]) {
+    const s = new TypingSession();
+    typeInto(s, "안녕...");
+    s.press(action);
+    assert.equal(typeInto(s, "z "), "z ");
+  }
+});
+
+test("초성 입력 도중과 이름 뒤 조사 조합 중 표시를 유지", () => {
+  for (const [word, shown] of [
+    ["평점", ["v", "펴", "평", "평ㅈ", "평저", "평점"]],
+    ["나쁘진", ["s", "나", "나ㅃ", "나쁘", "나쁮", "나쁘지", "나쁘진"]],
+    ["모든", ["a", "모", "몯", "모드", "모든"]],
+    ["영어", ["d", "여", "영", "영ㅇ", "영어"]],
+    ["얘기", ["d", "얘", "얙", "얘기"]],
+    ["예고", ["d", "예", "옉", "예고"]],
+    ["GitHubㅎㅎ", ["GitHub", "GitHubㅎ", "GitHubㅎㅎ"]],
+    ["GitHub라고", ["GitHub", "GitHubㄹ", "GitHub라", "GitHub락", "GitHub라고"]],
+    ["IntelliJ도", ["IntelliJ", "IntelliJㄷ", "IntelliJ도"]],
+    ["SQLQuery에서", ["SQLQuery", "SQLQueryㅇ", "SQLQuery에", "SQLQuery엣", "SQLQuery에서"]],
+    ["Skylark에서", ["Skylark", "Skylarkㅇ", "Skylark에", "Skylark엣", "Skylark에서"]],
+    ["OpenNetwork으로", ["OpenNetwork", "OpenNetworkㅇ", "OpenNetwork으", "OpenNetwork을", "OpenNetwork으로"]],
+    ["mg을", ["mg", "mgㅇ", "mg으", "mg을"]],
+    ["kg과", ["kg", "kgㄱ", "kg고", "kg과"]],
+    ["mmHg를", ["mmHg", "mmHgㄹ", "mmHg르", "mmHg를"]],
+    ["입력기", ["입력", "입력ㄱ", "입력기"]],
+    ["사용자", ["사용", "사용ㅈ", "사용자"]],
+    ["한글API를", ["한글API", "한글APIㄹ", "한글API르", "한글API를"]],
+    ["A씨가", ["A씨", "A씨ㄱ", "A씨가"]],
+    ["Figma에서", ["Figmaㅇ", "Figma에", "Figma엣", "Figma에서"]],
+    ["iPhone에서", ["iPhoneㅇ", "iPhone에", "iPhone엣", "iPhone에서"]],
+    ["Google에서", ["Googleㅇ", "Google에", "Google엣", "Google에서"]],
+    ["Windows는", ["Windowsㄴ", "Windows느", "Windows는"]],
+    ["5kg과", ["kgㄱ", "kg고", "kg과"]],
+  ]) {
+    const s = new TypingSession();
+    const keys = keysOf(word);
+    const steps = typeShifted(s, keys);
+    assert.deepEqual(steps.slice(-shown.length).map(r => r.text), shown);
+    assert.equal(s.press("backspace").text, shown.at(-2));
+    assert.equal(s.press(keys.at(-1)).text, shown.at(-1));
+    assert.equal(s.press("break").commit, shown.at(-1));
+  }
+  for (const word of ["What", "server", "servers", "driver", "makes", "idea", "air", "words", "commits"]) {
+    const s = new TypingSession();
+    assert.equal(typeShifted(s, word).at(-1).text, word);
+    assert.equal(s.press("break").commit, word);
+  }
+});
+
+test("문맥에 맞는 임시 표시와 식별자의 대문자를 유지하되 명시적인 선택은 우선", () => {
+  for (const word of ["HelloWorld", "SQLQuery", "ChangePassword", "MyEditor", "AutoComplete", "LogError",
+    "OpenNetwork", "OpenFramework", "MediaNetwork"]) {
+    const s = new TypingSession();
+    const steps = typeShifted(s, word);
+    assert.deepEqual(steps.map(r => r.text), Array.from(word, (_, i) => word.slice(0, i + 1)));
+    assert.equal(s.press("break").commit, word);
+  }
+  const s = new TypingSession();
+  typeInto(s, "hello ");
+  const start = typeShifted(s, "wh").at(-1);
+  assert.equal(start.text, "wh");
+  assert.equal(start.hint, "Space 조 · F2 고정");
+  assert.equal(s.press("toggle").text, "wh");
+  assert.equal(s.press("break").commit, "wh");
+  typeInto(s, "지금 ");
+  assert.deepEqual(typeShifted(s, keysOf("무슨")).map(r => r.text), ["a", "무", "뭇", "무스", "무슨"]);
+  assert.equal(s.press("break").commit, "무슨");
+  s.configure("word\twh\t등록\n", "");
+  typeInto(s, "hello ");
+  assert.equal(typeShifted(s, "wh").at(-1).text, "등록");
+});
+
+test("영문 이름 뒤 한글과 식별자 내부의 대문자를 구분하고 F2로 순환", () => {
+  for (const word of [
+    "hello한글", "English공부", "cloud사진으로", "chat봇을", "Alpha테스트", "product개발", "photo편집",
+    "nightly빌드", "앱v버전", "저예산b급", "SQLQuery에서", "HelloWorld를", "HelloWorld와",
+    "OpenDocument으로", "MagicLink으로는", "LibreOffice으로", "OpenFramework에서부터",
+    "Tistory에서", "Opera가", "Adobe가", "iPadOS만", "KWin만", "MongoDB가",
+  ]) {
+    const raw = keysOf(word);
+    const session = new TypingSession();
+    typeShifted(session, raw);
+    assert.equal(session.currentWord().text, word);
+    assert.equal(session.press("toggle").text, raw);
+    assert.equal(session.press("toggle").text, compose(raw));
+    assert.equal(session.press("toggle").text, word);
+    assert.equal(session.press("break").commit, word);
+  }
+  for (const word of [
+    "HelloWorld", "HelloWorldTest", "testWorks", "userName", "SQLQuery", "WifiRouter", "GitHubActions",
+    "퇴직금", "진급", "공급", "유급", "개폐돼", "깨갱깨갱", "했나", "느껴야", "좋아요ㅇㅇ", "가자ㄱㄱ",
+    "껴묻은", "껴묻을", "MediaBookmark", "userFramework", "Skylark", "Landmark", "Network",
+    "GPTㅋㅋ", "GitHubㅎㅎ", "YH무역", "AI시대", "NHL규격은", "BGM도", "서울PPT", "firework와",
+  ]) assert.equal(replayPreedit(word), word);
+});
+
+test("미리보기의 Space와 F2 안내가 실제로 선택할 표기와 일치", () => {
+  for (const word of [
+    "모든", "괜찮다", "영어", "입력기", "사용자", "Google에서", "A씨가", "한글API를",
+    "that", "their", "before", "forward", "EKqnsgo", "1kg짜리를", "NVIDIA에서는",
+    "응ㅇㅇ", "영화ㅋㅋ", "고마워ㅠㅠ", "ㅋㅋㅠㅠ", "아ㅋㅋ맞네", "평점",
+  ]) {
+    const keys = keysOf(word);
+    for (let n = 1; n <= keys.length; n++) {
+      const s = new TypingSession(), f2 = new TypingSession();
+      const r = typeShifted(s, keys.slice(0, n)).at(-1);
+      typeShifted(f2, keys.slice(0, n));
+      if (r.hint.startsWith("Space ")) assert.equal(s.press("space").commit, r.hint.split(" ")[1]);
+      if (r.hint.includes("F2 고정")) assert.equal(f2.press("toggle").text, r.text);
+      if (r.hint.startsWith("F2 ")) assert.equal(f2.press("toggle").text, r.hint.slice(3));
+    }
+  }
+});
+
+test("입력란 전환 시 임시 재입력 기록만 지우고 개인 사전은 유지", () => {
+  const s = new TypingSession();
+  s.configure("learning\ton\nword\tcustom\t사용자\n", "");
+  function retry() {
+    for (const key of ["g", "o", "backspace", "backspace", "g", "o"]) s.pressPreedit(key);
+    return s.pressPreedit("space").learned;
+  }
+  assert.equal(retry(), undefined);
+  s.resetContext();
+  assert.equal(retry(), undefined);
+  s.pressPreedit("break");
+  assert.equal(retry(), "go\t해\n");
+  s.resetContext();
+  assert.equal(typeInto(s, "custom "), "사용자 ");
+});
+
+test("잘못된 설정 행과 긴 키는 무시하고 마지막 256개 학습 항목만 로드", () => {
+  const s = new TypingSession();
+  const lines = Array.from({ length: 258 }, (_, n) => "x" + String.fromCharCode(97 + Math.floor(n / 26), 97 + n % 26) + "\t가");
+  for (const ending of ["", "\n"]) {
+    s.configure("learning\ton\n", lines.join("\n") + ending);
+    assert.equal(s.learned.size, 256);
+    assert.equal(s.learned.has("xaa"), false);
+  }
+  s.configure("learning\ton\n", "go\t해\tko\tbad\n" + "a".repeat(33) + "\t가\n");
+  assert.equal(s.learned.size, 0);
+  s.configure("learning\ton\tbad\nword\tgo\t고고\tbad\n", "go\t해\n");
+  assert.equal(s.learning, false);
+  assert.equal(typeInto(s, "go "), "go ");
+});
+
+test("학습 설정이 모호하거나 기록을 읽지 못하면 개인 사전만 적용", () => {
+  const s = new TypingSession();
+  const header = "learning\ton\n";
+  for (const [settings, learned] of [
+    [header, null], [header, "go\t해\0\n"], ["learning\toff\n" + header, "go\t해\n"],
+    [header + "learning\toff\n", "go\t해\n"], [header + header, ""], ["\n" + header, ""],
+  ]) {
+    s.configure(settings + "word\tcustom\t사용자\n", learned);
+    assert.equal(s.learning, false);
+    assert.equal(typeInto(s, "custom "), "사용자 ");
+    s.resetContext();
+    assert.equal(typeInto(s, "go"), "");
+    assert.equal(s.press("toggle").text, "해");
+    assert.equal(s.press("space").learned, undefined);
+    s.resetContext();
+  }
+  s.configure(header, "");
+  typeInto(s, "go");
+  s.press("toggle");
+  assert.equal(s.press("space").learned, "go\t해\n");
 });

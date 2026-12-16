@@ -6,6 +6,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { encode } = require("./replay-keys");
 const { TypingSession } = require(process.argv[2] ? path.resolve(process.argv[2]) : "../dubeolsik");
+const limits = {
+  korean: { repeated: 311, onSpace: 22 },
+  english: { repeated: 1461, onSpace: 23 },
+  mixed: { repeated: 795, onSpace: 18 },
+};
 
 function script(text) {
   if (!/[ㄱ-ㅣ가-힣]/.test(text)) return "en";
@@ -40,4 +45,8 @@ for (const group of ["korean", "english", "mixed"]) {
     if (count >= 2) repeated++;
   }
   console.log(group, { words, changes, repeated, onSpace, latin, spellingKept });
+  if (!process.argv[2] && (repeated > limits[group].repeated || onSpace > limits[group].onSpace)) {
+    console.error(group, "조합 중 반복 전환 또는 공백에서의 전환이 늘었습니다.", limits[group]);
+    process.exitCode = 1;
+  }
 }

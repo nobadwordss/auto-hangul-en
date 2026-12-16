@@ -10,7 +10,7 @@ let preview = "";
 let editing = false;
 
 function reset() {
-  session.reset();
+  session.resetContext();
   anchor = null;
   preview = "";
   mode.textContent = "입력 대기";
@@ -28,13 +28,12 @@ function apply(action, shift = false) {
   if (!atEnd()) reset();
   let start = anchor ?? editor.selectionStart;
   const end = anchor === null ? editor.selectionEnd : anchor + preview.length;
-  const before = action === "toggle" && session.previousLength ?
-    editor.value.slice(Math.max(0, start - session.previousLength), start) : "";
-  const result = session.press(action, start, before, shift);
-  // Keep the same insertion point for an unhandled Space after a forced
-  // word or number. A native input event would reset the context below.
-  if (action === "space" && !result.handled && anchor !== null) {
-    result.commit += " ";
+  const length = action === "toggle" ? session.previousLength : 0;
+  const before = length ? editor.value.slice(Math.max(0, start - length), start) : "";
+  const result = session.pressPreedit(action, start, before, shift);
+  // A second native input event would reset the unit or chat context.
+  if (!result.handled && anchor !== null && (action === "space" || /^[-.,!?~;:/@_^…°μµ]$/.test(action))) {
+    result.commit += action === "space" ? " " : action;
     result.handled = true;
   }
   if (result.remove) start -= result.remove;
@@ -47,7 +46,7 @@ function apply(action, shift = false) {
   try {
     if (editor.value.slice(start, end) !== insert || start !== end && anchor === null) {
       editor.setSelectionRange(start, end);
-      if (!document.execCommand(insert ? "insertText" : "delete", false, insert)) {
+      if (!document.execCommand?.(insert ? "insertText" : "delete", false, insert)) {
         editor.setRangeText(insert, start, end, "end");
       }
     }
@@ -67,7 +66,7 @@ editor.addEventListener("keydown", event => {
   if (event.isComposing || event.keyCode === 229 || ["Shift", "CapsLock"].includes(event.key)) return;
   let action = "break";
   if (!(event.ctrlKey || event.metaKey || event.altKey)) {
-    if (/^[a-z]$/i.test(event.key)) action = event.key;
+    if (/^[-a-z.,!?~;:/@_^…°μµ]$/i.test(event.key)) action = event.key;
     else if (event.key === " ") action = event.shiftKey ? "boundary" : "space";
     else if (event.key === "Backspace") action = "backspace";
     else if (event.key === "Escape") action = "escape";

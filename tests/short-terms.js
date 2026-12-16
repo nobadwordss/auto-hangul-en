@@ -9,14 +9,14 @@ const { TypingSession } = require(engine ? path.resolve(engine) : "../dubeolsik"
 
 const terms = (
   "ai llm gpt chatgpt openai claude codex gemini llama rag mcp nlp ocr tts stt gpu cpu npu tpu cuda " +
-  "api sdk cli ide gui tui ui ux ime xim gtk qt kde gnome linux ibus wayland git github gitlab " +
+  "api sdk cli ide gui tui ui ux ime xim gtk qt kde gnome linux ibus wayland git github gitlab gmail " +
   "npm pnpm node python pip rust js ts jsx html css sql json yaml xml csv http https url ssh tcp " +
   "udp ftp rpc smtp ssl vpn usb ssd hdd ram pdf svg png jpg webp gif rpm deb flatpak docker aws"
 ).split(" ");
 const groups = {
   terms,
   particles: terms.flatMap(t => ["의", "도", "에서", "보다", "까지"].map(end => t + end)),
-  mixed: ["gpt가", "gpt는", "gpt를", "gpt로", "gpt한테", "gpt에게", "gpt입니다", "gpt모델",
+  mixed: ["gmail을", "gmail이", "gmail만", "gmail입니다", "Gmail에선", "gpt가", "gpt는", "gpt를", "gpt로", "gpt한테", "gpt에게", "gpt입니다", "gpt모델",
     "gpt버전", "chatgpt에게", "api가", "api를", "ai는", "llm은", "mcp를", "gpu로",
     "npm으로", "git을", "kde에서는", "qt로", "gtk를", "gitlab에서는", "json을", "pdf를"],
   korean: "헷갈려 헷갈립니다 헷갈린다 헷갈리다 헷갈리지 헷갈리는 헷갈렸어 헤매다 헤어지다 헤어지는 헤어진 헤엄 그 이를 유 운 눈 신 체 울 층 루 해 하다".split(" "),
