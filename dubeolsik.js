@@ -392,8 +392,9 @@ var Dubeolsik = (() => {
   // ㅁㄹ 몰라). No open frequency data has them, so they are listed by hand.
   // Left out where the keys are a more common English word: ㄱㄷ re, ㅇㄱ dr,
   // ㅇㄷ de, ㅁㅊ ac, ㅎㄹ gf.
+  const initialKeys = word => Array.from(word, char => spelling.get(char)).join("");
   const chatInitials = new Set("ㅇㅋ ㄱㅅ ㅈㅅ ㅊㅋ ㅎㅇ ㅂㅇ ㅇㅈ ㄹㅇ ㅅㄱ ㄱㅊ ㅁㄹ".split(" ")
-    .map(word => Array.from(word, char => spelling.get(char)).join("")));
+    .map(initialKeys));
   // 캬 also starts zip and zinc. Only the complete lowercase token is Korean.
   const chatInterjection = "zi";
 
@@ -436,6 +437,10 @@ var Dubeolsik = (() => {
     "main readme src dist build config test lint debug log frontend backend server client " +
     "tmux kubectl systemctl journalctl grep chmod mkdir make cmake cargo rustup " +
     "gmail slack jira notion discord nginx redis postgres sqlite mysql prisma graphql websocket " +
+    "wlan vlan sftp amqp autossh chown chgrp rmdir dirname visudo sudoedit virsh chsh gdisk " +
+    "xpath mvvm lstm spacy signalr virtualenv recaptcha doxygen dotnet cpanel ckeditor " +
+    "clangd gofmt godoc gitk ghci rbenv direnv qmake duckdb lazygit zoxide ncdu " +
+    "flameshot sysbench clamav wpctl xfreerdp whatis " +
     "kime tsc vite typescript javascript golang java kotlin swift flutter django " +
     "eslint prettier jest vitest pytest tailwind vercel figma copilot webhook " +
     "google chrome chromium firefox safari brave edge microsoft windows ubuntu fedora debian android " +
@@ -989,6 +994,142 @@ var Dubeolsik = (() => {
   }
 
   const reaction = /^(?:[zg]{2,}|[bn]{2,}|[zg]{2,}[bn]{2,}|[bn]{2,}[zg]{2,}|([bn])[tm]\1|dtd)$/;
+  // Keep the initials literal. A string like ㅇㅂㅇ has multiple readings.
+  const streamInitials = new Set((
+    "ㄹㅈㄷ ㄴㅇㅅ ㄱㅇㄷ ㄱㅈㅇ ㄱㅂㅈㄱ ㅇㄱㄹㅇ ㅂㅂㅂㄱ ㅇㅋㄷㅋ ㅈㄱㄴ ㅇㅈㄹ " +
+    "ㅆㅇㅈ ㅆㄱㄴ ㄴㅇㄱ ㄴㅇㅂㅈ ㅊㅈㅈ ㅇㅂㅇ ㅇㅂㅇㅅ ㅇㅂㅇㅇ ㅅㄱㅇ ㅅㄱㅎㅅㅅ " +
+    "ㄷㅅㅎ ㄹㅊㄱ ㅅㅍㅍㅍ ㅁㅊㄷㅁㅊㅇ ㅎㅇㅌ ㅍㅇㅌ ㄱㅇㅇ ㅁㄴㅇㄹ ㅋㄴㅇ ㅇㄴㄷ " +
+    "ㅍㅌㅊ ㅅㅌㅊ ㅎㅌㅊ ㅁㅌㅊ ㅆㅅㅌㅊ ㅆㅎㅌㅊ ㅆㅍㅌㅊ"
+  ).split(" ").map(initialKeys));
+  for (const role of ["ㅌ", "ㅈㄱ", "ㅁㄷ", "ㅇㄷ", "ㅅㅍ", "ㅂ", "ㅂㅌ", "ㅅㅍㅌ"]) {
+    for (const ending of ["ㅊㅇ", "ㅁㅇ"]) streamInitials.add(initialKeys(role + ending));
+  }
+  // ㅇㅅ + a changing name initial + ㅅ. Only accept a two-set onset.
+  for (const onset of initials) streamInitials.add(initialKeys("ㅇㅅ" + onset + "ㅅ"));
+  // Document-frequency tiers from public comments and game reviews.
+  const learnedLong = new Set("ㄱㅅㄱㅅ ㄱㅅㄲ ㄱㅆㅅㅌㅊ ㄱㅇㄷ ㄴㄷㅆ ㄹㅇㅍㅌ ㄹㅈㄷ ㅁㅌㅊ ㅂㄷㅂㄷ ㅂㅂㅂㄱ ㅅㄱㅂ ㅅㄱㅇ ㅅㅂㄹ ㅅㅌㅊ ㅆㄱㄴ ㅆㅅㅌㅊ ㅆㅆㅌㅊ ㅆㅇㅈ ㅆㅎㅌㅊ ㅇㄱㄹㅇ ㅇㅂㅇ ㅇㅅㅇ ㅇㅇㅈ ㅇㅇㅋ ㅇㅈㄹ ㅈㄹㄴ ㅈㄹㅈㄹ ㅍㅅㅌㅊ ㅍㅌㅊ ㅎㄷㄷㄷ ㅎㄷㄷㄷㄷ ㅎㅌㅊ".split(" ").map(initialKeys));
+  const learnedShort = new Set("ㄹㅇ ㅅㄱ ㅅㅂ ㅇㅈ ㅈㄹ".split(" ").map(initialKeys));
+  const learnedCued = new Set("ㄱㅂ ㄱㅅ ㄱㅊ ㄱㅋ ㄲㅂ ㄲㅈ ㄴㅈ ㅁㅈㅎ ㅁㅊ ㅂㄷ ㅂㅅ ㅂㅈ ㅂㅊ ㅅㄲ ㅅㅋ ㅆㅂ ㅆㅃ ㅇㄱ ㅇㄷ ㅇㅁ ㅇㅂ ㅇㅋ ㅇㅎ ㅈㄴ ㅈㅅ ㅋㄱ ㅋㅌ ㅎㄷㄷ ㅎㅅㅎ ㅎㅇ".split(" ").map(initialKeys));
+  const learnedPrefix = new Set("ㄹㅇ ㅅㅂ ㅈㄴ".split(" ").map(initialKeys));
+  const repeatedPairs = new Set("ㅈㅂ ㄷㄱ ㅁㅇ ㅂㄷ ㅁㅊ ㅅㅂ ㅅㅍ ㄴㅁ".split(" ").map(initialKeys));
+  for (const keys of learnedLong) {
+    // A learned ABAB is also evidence for ABABAB, not a fixed boundary.
+    if (keys.length === 4 && keys.slice(0, 2) === keys.slice(2)) repeatedPairs.add(keys.slice(0, 2));
+    else streamInitials.add(keys);
+  }
+  // Initials seen in the public chat of several live broadcasts.
+  const liveInitials = new Set("ㄱㅈㅇ ㄱㅊ ㄲㅂ ㄴㅇㅅ ㄷㄱㅈ ㄷㄹ ㄹㅇ ㄹㅈㄷ ㅁㄸㄷㄹ ㅁㅊ ㅁㅍ ㅂㄷㅂㄷ ㅂㅅ ㅅㄱ ㅅㅂ ㅇㅅㅇ ㅇㅈ ㅇㅋ ㅇㅎ ㅈㄴ ㅈㄹ ㅋㄱㅋ ㅍㅇㅌ ㅎㄷㄷ ㅎㅇ ㅎㅇㅇ ㅎㅇㅌ ㅎㅇㅎㅇ".split(" ").map(initialKeys));
+  for (const keys of liveInitials) {
+    // Keep English collisions (ac, av, qt, ws, gee...) context-only.
+    if (keys.length === 2 || keys === "gee") {
+      learnedCued.add(keys);
+      if (/^[QWERT][a-z]$/.test(keys)) learnedShort.add(keys);
+    } else if (keys.length !== 4 || keys.slice(0, 2) !== keys.slice(2)) {
+      streamInitials.add(keys);
+    }
+  }
+  const streamLengths = [...new Set([...streamInitials].map(key => key.length))].sort((a, b) => b - a);
+  const streamLeads = ["와", "아", "진짜"].map(word => [koreanKeys(word), word]);
+  const reactionsAtEnd = /[zgbn]{2,}$/;
+
+  // Split the cheer before composing the name so its ㅎ or ㅍ does
+  // not become the last syllable’s final consonant (젠지 + ㅎㅇㅌ).
+  function liveCheer(raw) {
+    const match = /(gdx|vdx)([zgbn]*)$/.exec(raw);
+    if (!match || !match.index || !liveInitials.has(match[1])) return "";
+    const head = raw.slice(0, match.index);
+    if (/^[qwertasdfgzxcvQWERT]{1,4}$/.test(head)) return literalJamo(raw);
+    const name = completeHangul(head);
+    return name && name.length <= 6 ? name + literalJamo(match[0]) : "";
+  }
+
+  function streamChat(raw, live = false) {
+    if (raw.length < 3 || raw.length > maxBoundaryKeys) return "";
+    if (raw.length > 3 && raw.includes("dx")) {
+      const cheer = liveCheer(raw);
+      if (cheer) return cheer;
+    }
+    let lead = "";
+    if (!/^[qwertasdfgzxcvQWERTbn]{3}/.test(raw)) {
+      if (raw[0] !== "d" && raw[0] !== "w") return "";
+      for (const [keys, word] of streamLeads) {
+        if (raw.startsWith(keys)) {
+          lead = word;
+          raw = raw.slice(keys.length);
+          break;
+        }
+      }
+      if (!lead) return "";
+    }
+    // Read complete tokens before stripping reactions (ㄷㅅㅎㅋㅋ ends
+    // in three laughter keys). Each pass consumes at least two keys.
+    const start = /^([zgbn])\1+(?:([zgbn])\2+)*/.exec(raw)?.[0].length || 0;
+    if (!lead && !start && raw.startsWith("dead") && !reactionsAtEnd.test(raw)) return "";
+    // Ambiguous keys (qt, de, ws...) need visible chat context.
+    if (/^z+[rR]z+$/.test(raw) && liveInitials.has("zrz")) return literalJamo(raw);
+    const endCue = /([zgbn])\1+$/.exec(raw)?.index ?? raw.length;
+    if (lead || start || (endCue < raw.length && !englishPrefixes.has(raw))) {
+      const stem = raw.slice(start, endCue);
+      if (learnedCued.has(stem) || learnedShort.has(stem)) return lead + literalJamo(raw);
+    }
+    // Two unrelated short pairs can start English words (tr + ac in
+    // traffic). Require a long token or an actual repeated pair.
+    let strong = false;
+    let pos = start;
+    while (pos < raw.length) {
+      const tail = raw.slice(pos);
+      const reacted = lead || start || strong || reactionsAtEnd.test(tail);
+      if ((reacted && /^(?:cd|tv|ac|ace|gee)[zgbn]*$/.test(tail)) ||
+          /^(?:t{3,}|c{3,}|ge{3,})[zgbn]*$/.test(tail)) return lead + literalJamo(raw);
+      const size = streamLengths.find(n => n <= tail.length && streamInitials.has(tail.slice(0, n)));
+      if (size) {
+        strong = true;
+        pos += size;
+        continue;
+      }
+      const pair = tail.slice(0, 2);
+      if ((repeatedPairs.has(pair) || chatInitials.has(pair)) && tail.startsWith(pair, 2)) {
+        strong = true;
+        do { pos += 2; } while (raw.startsWith(pair, pos));
+        continue;
+      }
+      if (liveInitials.has(pair) && (strong || (tail.length > 4 && liveInitials.has(tail.slice(2))))) {
+        strong = true;
+        pos += 2;
+        continue;
+      }
+      if (chatInitials.has(pair) && (pos > start || tail.length > 2)) {
+        pos += 2;
+        continue;
+      }
+      break;
+    }
+    if (!strong) {
+      // Frequent intensifiers can attach directly to a Korean word.
+      const prefix = raw.slice(start, start + 2);
+      if (!learnedPrefix.has(prefix) && !learnedShort.has(prefix)) return "";
+      const suffix = raw.slice(start + 2, endCue);
+      const text = completeHangul(suffix);
+      // Two independent corpora support these prefixes. A complete
+      // Korean ending is sufficient evidence for e.g. ㅈㄴ하더니.
+      const shared = liveInitials.has(prefix) && !englishPrefixes.has(raw);
+      if (shared && learnedShort.has(prefix) && /^(요|네|임)$/.test(text)) {
+        return lead + literalJamo(raw.slice(0, start + 2)) + text + literalJamo(raw.slice(endCue));
+      }
+      if (!learnedPrefix.has(prefix) || text.length < 2 || (!shared && !chatCue(suffix, text))) return "";
+      return lead + literalJamo(raw.slice(0, start + 2)) + text + literalJamo(raw.slice(endCue));
+    }
+    const tail = raw.slice(pos);
+    if (!tail || /^[zgbn]$/.test(tail) || reaction.test(tail)) return lead + literalJamo(raw);
+    const end = reactionsAtEnd.exec(tail)?.index ?? tail.length;
+    const rest = tail.slice(0, end);
+    if (!/^[a-zQWERTOP]+$/.test(rest)) return "";
+    const text = compose(rest);
+    if (/^[가-힣]+$/.test(text) || (live && /^[가-힣]*[ㄱ-ㅎ]$/.test(text)))
+      return lead + literalJamo(raw.slice(0, pos)) + text + literalJamo(tail.slice(end));
+    return "";
+  }
+
   const initialRun = /^([dersqm])\1+/;
 
   // Do not split words such as run, size or airless just because their
@@ -1115,7 +1256,7 @@ var Dubeolsik = (() => {
     const lower = raw.toLowerCase();
     // One consonant key pressed twice is chat jamo (ㅇㅇ, ㄴㄴ, ㄱㄱ), however
     // common the letters are as an English abbreviation.
-    if (!override && (/^([qwertasdfgzxcv])\1$/.test(raw) || chatInitials.has(raw) || raw === chatInterjection))
+    if (!override && (/^([qwertasdfgzxcv])\1$/.test(raw) || chatInitials.has(raw) || learnedShort.has(raw) || raw === chatInterjection))
       return { language: "ko", text: compose(raw), englishKeys: 0 };
     // A capital after the first letter is a shifted jamo: dO is 얘, not "do".
     if (override === "en" || (!override && ((englishWords.has(lower) && /^.[a-z]*$/.test(raw)) ||
@@ -1127,6 +1268,8 @@ var Dubeolsik = (() => {
     }
     if (override === "ko") return { language: "ko", text: compose(raw), englishKeys: 0 };
 
+    const stream = streamChat(raw);
+    if (stream) return { language: "ko", text: stream, englishKeys: 0 };
     const technical = (raw !== lower && markedUnit(raw)) || technicalCandidate(raw, lower);
     if (technical) return technical;
     if (/^[A-Z][a-z]+$/.test(raw)) {
@@ -1203,6 +1346,7 @@ var Dubeolsik = (() => {
     const capitals = /^[A-Z]+/.exec(raw)?.[0];
     const markedStem = capitals && (/[^QWERTOP]/.test(capitals) ||
       (!wholeKorean && koreanCue(raw.slice(capitals.length)))) ? capitals : "";
+    if (wholeKorean && !markedStem && strayName(raw)) return { language: "en", text: raw, englishKeys: raw.length };
     if (wholeKorean && !markedStem) {
       let node = technicalEndings;
       for (let i = raw.length - 1; i >= 2; i--) {
@@ -1281,8 +1425,15 @@ var Dubeolsik = (() => {
     if (bestEnding) {
       return { language: "mixed", text: raw.slice(0, bestStart) + bestEnding, englishKeys: bestStart };
     }
-    if (wholeKorean) return { language: "ko", text: wholeKorean, englishKeys: 0 };
+    if (wholeKorean && !strayName(raw)) return { language: "ko", text: wholeKorean, englishKeys: 0 };
     return { language: "en", text: raw, englishKeys: raw.length };
+  }
+
+  // Shift does nothing on these keys in two-set Hangul, so one capital there
+  // is a name (Fkeys, fKeys) unless the keys look Korean (Dkssud is 안녕).
+  function strayName(raw) {
+    return raw.length >= 3 && /^[a-z]*[ASDFGZXCVYUIHJKLBNM][a-z]+$/.test(raw) &&
+      latinScore(raw) >= 2 && !hasLabelEnding(raw);
   }
 
   // Store at most five classifications. No text from the application is read
@@ -1291,9 +1442,11 @@ var Dubeolsik = (() => {
     if (word.language === "ko") {
       if (/^(?:몇|서너|한두|두세|[몇수]?[십백천만억조]+|[일이삼사오육칠팔구]?[십백천만억조][일이삼사오육칠팔구십백천만억조]*)$/.test(word.text)) return "u";
       if (/(?:비타민|옵션|등급|유형|모델|코드|키|버전|언어|단위|크기|길이|무게|높이|너비|두께|용량|전력|전압|전류|사이즈|한글|영어|명령어)(?:은|는|이|가)?$/.test(word.text)) return "-";
-      return /[은는]$/.test(word.text) ? "p" : /[로서]$/.test(word.text) ? "-" : "k";
+      return /[은는]$/.test(word.text) ? "p" : /[로서]$/.test(word.text) ? "r" : "k";
     }
-    if (word.language === "mixed") return "-";
+    // Like an adverbial ending (실제로, 에서), a name with a particle says
+    // little by itself. Unlike a label, it still lets the next word decide.
+    if (word.language === "mixed") return "r";
     // Preserve short command arguments only in a matching command position.
     if (word.text === "sudo") return "s";
     if (word.text === "git") return "v";
@@ -1369,7 +1522,17 @@ var Dubeolsik = (() => {
         if (/^[가-힣]+$/.test(more) || (partial && /^[가-힣]*[ㄱ-ㅎ]$/.test(more))) return qualifier + more;
       }
     }
+    if (keys.startsWith("rkx")) {
+      const laugh = reactionsAtEnd.exec(keys);
+      if (laugh) {
+        const base = completeHangul(keys.slice(0, laugh.index));
+        if (base.startsWith("같")) return base + literalJamo(laugh[0]);
+      }
+    }
     const text = compose(keys);
+    // Keep the unit through 같, 같ㄷ, 같다 and other inflections, even
+    // when the same letters could start a chat reaction (mm → ㅡㅡ).
+    if (/^같[가-힣]*$/.test(text) || (partial && /^같[가-힣]*[ㄱ-ㅎ]$/.test(text))) return text;
     if (partial && /^[이가은는을를과와로씩당에일][가-힣]*[ㄱ-ㅎ]?$/.test(text)) return text;
     return /^(?:[이가은는을를과와로씩당에][가-힣]{2,}|일때)$/.test(text) ? text : "";
   }
@@ -1420,7 +1583,7 @@ var Dubeolsik = (() => {
   function addressCandidate(raw, history) {
     for (let i = Math.min(4, raw.length); i > 0; i--) {
       const label = raw.slice(0, i);
-      if (!extension.test(label) && !(history === "@" && addressPart.test(label))) continue;
+      if (!extension.test(label) && !(history[0] === "@" && addressPart.test(label))) continue;
       if (i === raw.length) return candidate(raw, "en");
       // A full stop before 내가 or 내용 isn't a shared-library extension.
       if (history === "~." && label === "so") continue;
@@ -1430,14 +1593,23 @@ var Dubeolsik = (() => {
     return null;
   }
 
+  // After a slash, hyphen or underscore in an address come account, path and
+  // file names. Keep their letters unless the keys look clearly Korean or a
+  // Latin name takes a particle.
+  function addressName(raw, base) {
+    if (base.language === "en" || /[QWERTOP]/.test(raw) || latinScore(raw) < -4) return false;
+    return base.language === "ko" || !unitEndings.has(raw.slice(base.englishKeys));
+  }
+
   function contextual(raw, override, history) {
-    if (!override && (history === "@" || history === "~.")) {
+    if (!override && (history === "@" || history === "@/" || history === "~.")) {
       const address = addressCandidate(raw, history);
       if (address) return address;
     }
     const base = candidate(raw, override);
+    if (!override && history === "@/" && addressName(raw, base)) return candidate(raw, "en");
     if (override || !history || base.language === "mixed") return base;
-    if (history === "@") return base;
+    if (history[0] === "@") return base;
     if (history === "auto-hangul-" && raw === "en") return candidate(raw, "en");
     if ((history.endsWith("s") && /^(?:rm|cp|sh|dnf|su|mv|ls|chown|dd|ip)$/.test(raw)) ||
         (history.endsWith("v") && /^(?:rm|mv|am|gc|log|add|show|tag|push|pull|reset|diff|status|switch|restore)$/.test(raw)))
@@ -1455,7 +1627,7 @@ var Dubeolsik = (() => {
       if (/^([QWERT])\1+$/.test(raw)) return candidate(raw, "ko");
       if (!/^[a-z]{1,3}$/.test(raw)) return base;
       // Protect language switches after a label or an English expression.
-      if (/e[kp]$/.test(history) || (history.endsWith("p") && raw !== "so")) return base;
+      if (/e[kp]$/.test(history) || (history.endsWith("p") && raw !== "so" && raw !== "co")) return base;
       if (raw === "rid" || raw === "co") return candidate(raw, "ko"); // 걍, 채
       if (raw.length > 1 && !units.has(raw) && !knownStems.has(raw) && !technicalTerms.has(raw)) {
         const ko = candidate(raw, "ko");
@@ -1467,7 +1639,7 @@ var Dubeolsik = (() => {
         (raw.length <= 3 || /^[A-Z]/.test(raw)) && /[aeiou]/i.test(raw) && /^[가-힣]+$/.test(base.text) &&
         !particles.has(base.text) && base.text !== "다") {
       const count = history.split("e").length - 1;
-      if (count >= 4 || (count >= 2 && !/[kp-]/.test(history))) return candidate(raw, "en");
+      if (count >= 4 || (count >= 2 && !/[kpr-]/.test(history))) return candidate(raw, "en");
     }
     return base;
   }
@@ -1560,6 +1732,11 @@ var Dubeolsik = (() => {
       if (amount) return amount.text === current.text ? current : amount;
     }
     const lower = raw.toLowerCase();
+    // wlan also starts 지문 and 지물. Show Hangul until the word ends.
+    if (current.language !== "ko" && raw.endsWith("wlan")) {
+      const text = compose(raw);
+      if (/^[가-힣]+$/.test(text)) return { text, language: "ko" };
+    }
     if (raw !== lower && current.language !== "mixed") {
       const label = markedUnit(raw, true);
       if (label) return label.text === current.text ? current : label;
@@ -1654,7 +1831,7 @@ var Dubeolsik = (() => {
     }
     if (current.language !== "ko" && raw.length >= 3 && /^[a-z][a-zQWERTOP]+$/.test(raw) &&
         !isAmbiguousEnglish(raw) && !englishPrefixes.has(raw) && !englishWords.has(raw)) {
-      const chat = chatPrefix(raw, true);
+      const chat = streamChat(raw, true) || chatPrefix(raw, true);
       if (chat) return { text: chat, language: "ko" };
     }
     if (current.language === "en" && !/^(?:bbc|bbq)$/.test(raw) && /^([zgbn])\1+[qwertasdfgzxcvQWERT]$/.test(raw))
@@ -1730,6 +1907,7 @@ var Dubeolsik = (() => {
     ["so", ["내", /^(?:폰|말|마음|맘|생각|얘기|이름|친구|계정|컴퓨터|노트북|코드|파일|프로젝트|화면|저장소|서버|설정|방|집|맥|github|gitlab|mac|pc|작업|환경|기준|경우|의견|취향|인생|생애|시간|돈|모습|주변|추억|거야|것|입장|일정|키보드|입력기)[가-힣]*$/i]],
     ["to", ["새", /^(?:노트북|컴퓨터|프로젝트|파일|폴더|버전|계정|창|기능|서버|브랜치|저장소|탭|문서|작업|세션|대화|채팅|설정|모델|branch|repo|api|sdk)[가-힣]*$/i]],
     ["go", ["해", /^(?:줘|줄래|주라|주세요|주실래요|봐|보자|드립니다|볼까요|주시면|줬어|주십시오|볼게|볼게요|봤어|봤는데|보세요|보겠습니다|줘요|주셔서|주실|주면|줄|보고|보니|보니까)$/]],
+    ["did", ["양", /^$/]],
     ["rid", ["걍", /^[가-힣]{2,}$/]],
     ["눈", ["sns", /^(?:계정|마케팅|게시물|광고|서비스|채널|프로필)[가-힣]*$/]],
     ["층", ["cmd", /^(?:명령어|프롬프트|창에서|터미널|shell|exe)$/]],
@@ -2080,7 +2258,7 @@ var Dubeolsik = (() => {
               raw === raw.toLowerCase() && phraseRules.has(word.text) &&
               (word.text === "go" || !history.endsWith("e")))) {
             this.pending = { text: commit, start: cursor, fallback,
-              noun: (word.text === "so" || word.text === "to") && !history.endsWith("-") };
+              noun: /^(?:so|to|did)$/.test(word.text) && !history.endsWith("-") };
             // Do not let the tentative spelling bias the next candidate.
             if (fallback) this.history = remember(history, automatic);
           }
@@ -2100,12 +2278,12 @@ var Dubeolsik = (() => {
         if (word) commit = word.text;
         const address = (key === ":" && /^(?:https?|ftp)$/i.test(this.raw)) ||
           (key === "@" && word) || (key === "." && word && word.language !== "ko") ||
-          (this.history === "@" && /^[-/_]$/.test(key) && (!word || word.language !== "ko"));
+          (this.history[0] === "@" && /^[-/_]$/.test(key) && (!word || word.language !== "ko"));
         const afterChat = /^[.,!?~;…_^]$/.test(key)
           ? (word ? word.language === "ko" : /(?:[kp]|~\.?)$/.test(this.history))
           : !word && key === "space" && this.history.startsWith("~");
         this.reset();
-        if (address) this.history = "@";
+        if (address) this.history = /^[-/_]$/.test(key) ? "@/" : "@";
         else if (afterChat) this.history = key === "." && word && !chatDash ? "~." : "~";
         if (/^[0-9]$/.test(key)) this.history = "#";
         if (afterNumber) this.history = "# ";

@@ -775,6 +775,53 @@ test("단위와 뒤따르는 수량 표현을 모두 보존하고 숫자·기호
   ]) assert.equal(replayPreedit(text), text);
 });
 
+test("게임 방송 초성은 소문자 전체가 일치할 때만 변환하고 F2로 영문 복원", () => {
+  for (const [keys, expected] of Object.entries({
+    aecd: "ㅁㄷㅊㅇ", xcd: "ㅌㅊㅇ", decd: "ㅇㄷㅊㅇ", tvcd: "ㅅㅍㅊㅇ", wrcd: "ㅈㄱㅊㅇ",
+  })) {
+    const s = new TypingSession();
+    assert.equal(typeShifted(s, keys).at(-1).text, expected);
+    assert.equal(s.press("toggle").text, keys);
+    assert.equal(s.press("toggle").text, expected);
+    s.press("backspace");
+    assert.equal(s.press("d").text, expected);
+    const space = s.press("space", 0);
+    assert.equal(space.commit + (space.handled ? "" : " "), expected + " ");
+  }
+  for (const text of ["ㅁㄷㅊㅇ ㅌㅊㅇ ㅇㄷㅊㅇ ㅅㅍㅊㅇ ㅈㄱㅊㅇ", "ㅈㄱㅊㅇㅋㅋ", "ㅁㄷㅊㅇ임",
+    "ㅇㄷㅊㅇ이네", "ㅅㅍㅊㅇ는", "ㅋㅋㅌㅊㅇ", "XCD TVCD cd abcd xcode"]) {
+    assert.equal(replayPreedit(text), text);
+  }
+});
+
+test("방송 초성의 변하는 자리와 이어 쓰기를 보존하고 F2로 복원", () => {
+  for (const onset of "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ") {
+    const text = "ㅇㅅ" + onset + "ㅅ";
+    assert.equal(replayPreedit(text, true), text);
+  }
+  for (const text of ["ㄷㅅㅎㅋㅋ", "ㄹㅇㄹㅈㄷ", "ㅈㅂㅈㅂㅈㅂ", "ㅁㅊㄷㅁㅊㅇ", "ㅇㄴㄷ였나"]) {
+    const s = new TypingSession();
+    const keys = keysOf(text);
+    assert.equal(typeShifted(s, keys).at(-1).text, text);
+    assert.equal(s.press("toggle").text, keys);
+    assert.equal(s.press("toggle").text, text);
+  }
+});
+
+test("숫자 뒤 mm같다는 단위를 유지하고 숫자가 없으면 ㅡㅡ같다 유지", () => {
+  const s = new TypingSession();
+  const steps = typeShifted(s, keysOf("1mm같다"));
+  assert.deepEqual(steps.slice(2).map(r => r.text), ["mm", "mmㄱ", "mm가", "mm같", "mm같ㄷ", "mm같다"]);
+  assert.equal(s.press("toggle").text, "mmrkxek");
+  assert.equal(s.press("toggle").text, "ㅡㅡ같다");
+  assert.equal(s.press("toggle").text, "mm같다");
+  for (const text of ["1mm같다", "1mm같은", "10cm같아요", "2.5 kg같네요", "1mm같습니다", "1mm같다ㅋㅋ"]) {
+    assert.equal(replayPreedit(text, true), text);
+  }
+  assert.equal(replayPreedit("1mm같다. 1mm같다."), "1mm같다. 1mm같다.");
+  assert.equal(replayPreedit("ㅡㅡ같다"), "ㅡㅡ같다");
+});
+
 test("단위에 이어서 서술어를 입력하거나 지울 때 조합 중인 한글 유지", () => {
   const session = new TypingSession();
   const steps = typeShifted(session, keysOf("1kg을들었다"));
@@ -945,10 +992,18 @@ test("native preedit commits a corrected phrase once without client deletion", (
     "dnf install", "db 연결", "thx for the help", "get rid of", "눈 오는 날",
     "내 생각", "지금 해 주세요", "유 퀴즈", "솥 뚜껑",
     "내 폰 새 거야", "내 폰 걍 써", "내 친구 새 차", "gh repo list al",
+    // 로/서 and a name with a particle aren't labels: the next word decides.
+    "실제로 내 이야기", "그래서 내 가방", "시장에서 새 제품", "GitHub에서 새 소식",
+    "눈을 감은 채 걸었다", "양 손으로", "영어로 so good", "집에서 did you",
+    // Names in an address, one capital on a key Shift doesn't change, terms.
+    "ghcr.io/thsi 받기", "naver.com/한글 안녕", "naver.com에서 받기", "vue.js/자바 안녕",
+    "a.io/thsi/repo를 받기", "Fkeys 설정", "fKeys 설정", "Fkeys를 설정", "wlan 설정", "wlan0 설정",
+    "wlan에 연결", "감지무기", "조혈모세포이식", "시스템소개",
   ]) {
     assert.equal(replay([...keysOf(text), "break"]).output, text);
   }
   assert.equal(replay([..."gh pr", "backspace"]).shown, "호 p");
+  assert.equal(replay("wlan").shown, "지무"); // 지문, 지물
   assert.equal(replay([..."go ", "toggle", ..."test "]).output, "해 test ");
   assert.equal(replay("so vh").shown, "so 포");
   assert.deepEqual(replay("so vhs"), { output: "", shown: "내 폰", commits: [] });
