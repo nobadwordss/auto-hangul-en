@@ -14,6 +14,7 @@
   <a href="#다운로드">다운로드</a> ·
   <a href="#설치">설치</a> ·
   <a href="linux/kime/README.md">Kime 시작하기</a> ·
+  <a href="#macos-시험판">macOS 시험판</a> ·
   <a href="#사용법">사용법</a> ·
   <a href="#터미널에서-한글-쓰기">터미널 한글 입력</a> ·
   <a href="#설정과-개인-사전">설정과 개인 사전</a> ·
@@ -196,6 +197,27 @@ sudo apt install "./kime-auto-hangul-en_1.1.0-1${ID}${VERSION_ID}_amd64.deb"
 
 > [!IMPORTANT]
 > SSH로 접속한 원격 서버나 일부 앱의 숨김 입력란에서는 비밀번호가 조합창에 보일 수 있습니다. 입력하기 **전에** GNOME에서는 **한영 원문 입력(원)**, KDE에서는 **일반 키보드**, Kime에서는 **Latin 모드**로 전환하세요. [비밀번호와 입력 기록](#비밀번호와-입력-기록)
+
+### macOS 시험판
+
+아직 설치 파일은 없습니다. Xcode 명령줄 도구(`xcode-select --install`)를 설치하고 소스 폴더에서 직접 빌드하세요.
+
+```sh
+bash macos/build.sh /tmp/auto-hangul-en
+app=/tmp/auto-hangul-en/AutoHangulEn.app
+"$app/Contents/MacOS/AutoHangulEn" --self-test macos/cases.tsv
+mkdir -p ~/Library/Input\ Methods
+ditto "$app" ~/Library/Input\ Methods/AutoHangulEn.app
+~/Library/Input\ Methods/AutoHangulEn.app/Contents/MacOS/AutoHangulEn --register
+```
+
+**시스템 설정 → 키보드 → 텍스트 입력 → 입력 소스 편집**에서 **한영 자동**을 추가한 뒤 상단 입력 메뉴에서 선택하세요. 항목이 회색이거나 특정 앱에서만 입력되지 않으면 그 앱을 다시 실행해 보세요. 그래도 안 되면 저장하지 않은 작업을 정리하고 Mac을 다시 시작하세요.
+
+- Apple Silicon의 macOS 26.5.2에서 텍스트 편집기와 Codex 입력을 확인했습니다. 다른 앱과 이전 macOS는 아직 확인하지 못했습니다.
+- 터미널 앱에서는 영문으로 시작합니다. 입력 메뉴의 **한영 자동 입력**으로 바꿀 수 있습니다.
+- F2로 한글과 영문을 바꿀 수 있습니다. F2 후보 안내, 설정 창과 교정 학습은 아직 지원하지 않습니다.
+
+제거하려면 입력 소스 목록에서 먼저 빼고 `~/Library/Input Methods/AutoHangulEn.app`을 지우세요.
 
 ## 터미널에서 한글 쓰기
 
@@ -486,6 +508,7 @@ bash tests/kde.sh "$stage"
 - **Kime 실험판**의 모듈과 수정된 엔진은 [Kime 원본 라이선스](https://github.com/Riey/kime/blob/v3.2.0/LICENSE)를 따릅니다. [소스 RPM][srpm]에 수정한 Kime 원본, 의존 소스와 빌드 스크립트가 포함됩니다.
 - **공통 판별 코드**는 [MIT](LICENSE) 라이선스를 따릅니다. IBus·Fcitx 5 DEB에는 [QuickJS-NG 0.18.0](https://github.com/quickjs-ng/quickjs/tree/v0.18.0)을 정적으로 링크하고 해당 MIT 라이선스를 포함합니다.
 - `dubeolsik.js`의 **생성 단어표와 조합 표시용 접두사, 연속 두 키의 점수표**는 [wordfreq](https://github.com/rspeer/wordfreq) 3.1.1(Robyn Speer)과 [FrequencyWords](https://github.com/hermitdave/FrequencyWords)(Hermit Dave)의 빈도 데이터로 만들었으며 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 따릅니다. 한국어 한 음절이 사전 표제어인지 확인할 때 hunspell-ko 사전도 참고합니다.
+- `dubeolsik.js`의 **채팅 초성 목록**은 [DC_inside_comments](https://huggingface.co/datasets/Dasool/DC_inside_comments)(Apache-2.0)와 [bab2min/corpus의 스팀 리뷰](https://github.com/bab2min/corpus/tree/master/sentiment)(Public Domain), 공개 방송 채팅에서 센 빈도를 참고했습니다. 원문은 포함하지 않습니다.
 - **평가 문장**의 출처와 라이선스(CC0 1.0, CC BY-SA 4.0)는 [평가 자료 설명](tests/data/README.md)에 있습니다.
 
 [demo]: https://nobadwordss.github.io/auto-hangul-en/
