@@ -6,14 +6,14 @@
 
 ## 1. 설치 파일 하나 받기
 
-[정식 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases/tag/v1.1.0)에서 `kime-auto-hangul-en`으로 시작하는 파일을 고르세요. 아래 링크는 모두 x86_64(amd64)용입니다.
+[정식 릴리스](https://github.com/nobadwordss/auto-hangul-en/releases/tag/v1.1.1)에서 `kime-auto-hangul-en`으로 시작하는 파일을 고르세요. 아래 링크는 모두 x86_64(amd64)용입니다.
 
 | 배포판 | 다운로드 |
 | --- | --- |
-| Fedora 45 | [Kime RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en-1.1.0-1.fc45.x86_64.rpm) |
-| Ubuntu 24.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en_1.1.0-1ubuntu24.04_amd64.deb) |
-| Ubuntu 26.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en_1.1.0-1ubuntu26.04_amd64.deb) |
-| Debian 13 | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.0/kime-auto-hangul-en_1.1.0-1debian13_amd64.deb) |
+| Fedora 45 | [Kime RPM](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.1/kime-auto-hangul-en-1.1.1-1.fc45.x86_64.rpm) |
+| Ubuntu 24.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.1/kime-auto-hangul-en_1.1.1-1ubuntu24.04_amd64.deb) |
+| Ubuntu 26.04 LTS | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.1/kime-auto-hangul-en_1.1.1-1ubuntu26.04_amd64.deb) |
+| Debian 13 | [Kime DEB](https://github.com/nobadwordss/auto-hangul-en/releases/download/v1.1.1/kime-auto-hangul-en_1.1.1-1debian13_amd64.deb) |
 
 ## 2. 설치하기
 
@@ -22,14 +22,14 @@
 **Fedora 45**
 
 ```sh
-sudo dnf install ./kime-auto-hangul-en-1.1.0-1.fc45.x86_64.rpm
+sudo dnf install ./kime-auto-hangul-en-1.1.1-1.fc45.x86_64.rpm
 ```
 
 **Ubuntu 24.04·26.04 또는 Debian 13**
 
 ```sh
 . /etc/os-release
-sudo apt install "./kime-auto-hangul-en_1.1.0-1${ID}${VERSION_ID}_amd64.deb"
+sudo apt install "./kime-auto-hangul-en_1.1.1-1${ID}${VERSION_ID}_amd64.deb"
 ```
 
 ## 3. 첫 입력 확인하기
@@ -75,7 +75,7 @@ kime-auto-hangul-en
 | Esc | 조합 중인 단어를 취소합니다. 조합 중인 글자가 없으면 Kime의 기본 단축키 설정을 따릅니다. |
 | 한/영 | Kime 기본 설정에서 자동 판별과 Latin 모드를 전환합니다. |
 
-Kime는 이미 확정된 단어를 공백 뒤에 F2로 교체할 수 없습니다. 개발판에서는 `rm -rf`, `cp -r`, `du -sh`처럼 옵션을 보고 판별하는 짧은 명령어를 공백 뒤에도 잠시 조합 상태로 유지합니다. 자동 판별 모드는 두벌식과 QWERTY 기준입니다.
+Kime는 이미 확정된 단어를 공백 뒤에 F2로 교체할 수 없습니다. v1.1.1부터 `rm -rf`, `cp -r`, `du -sh`처럼 옵션을 보고 판별하는 짧은 명령어를 공백 뒤에도 잠시 조합 상태로 유지합니다. 자동 판별 모드는 두벌식과 QWERTY 기준입니다.
 
 ## 잘 안 될 때
 
@@ -128,13 +128,13 @@ zenity --version
 
 ### 소스 받기와 빌드
 
-아래 명령은 홈 폴더에 소스 ZIP을 내려받고 압축을 풉니다. 이미 [소스 ZIP](https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.1.0.zip)을 풀었다면 `Makefile`과 `linux`가 보이는 폴더에서 `make kime`만 실행하세요.
+아래 명령은 홈 폴더에 소스 ZIP을 내려받고 압축을 풉니다. 이미 [소스 ZIP](https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.1.1.zip)을 풀었다면 `Makefile`과 `linux`가 보이는 폴더에서 `make kime`만 실행하세요.
 
 ```sh
 cd "$HOME" &&
-curl -fL https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.1.0.zip -o auto-hangul-en-1.1.0.zip &&
-unzip -q auto-hangul-en-1.1.0.zip &&
-cd auto-hangul-en-1.1.0 &&
+curl -fL https://github.com/nobadwordss/auto-hangul-en/archive/refs/tags/v1.1.1.zip -o auto-hangul-en-1.1.1.zip &&
+unzip -q auto-hangul-en-1.1.1.zip &&
+cd auto-hangul-en-1.1.1 &&
 make kime
 ```
 

@@ -14,12 +14,17 @@ cat > notes.md <<NOTES
 한영 자동 입력기 **v$version ${kind}**입니다. 두벌식 한글과 QWERTY 영문을 한/영 키로 전환하지 않고 이어서 입력할 수 있습니다.
 
 NOTES
-if [[ $version == 1.1.0 ]]; then
-    readme="$(dirname "$0")/../README.md"
-    sed -n '/^<!-- typing-1.1.0-start -->$/,/^<!-- typing-1.1.0-end -->$/p' "$readme" |
-        sed -e '/^<!--/d' -e "s|(assets/|(https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$version/assets/|g" \
+readme="$(dirname "$0")/../README.md"
+if [[ $channel == stable ]] && grep -Fxq "<!-- typing-$version-start -->" "$readme"; then
+    awk -v start="<!-- typing-$version-start -->" -v end="<!-- typing-$version-end -->" '
+        $0 == start { emit = 1; next }
+        emit && $0 == end { done = 1; exit }
+        emit { print }
+        END { if (!done) exit 1 }
+    ' "$readme" |
+        sed -e "s|(assets/|(https://raw.githubusercontent.com/$GITHUB_REPOSITORY/v$version/assets/|g" \
             -e "s|(docs/|($repo/blob/v$version/docs/|g" >> notes.md
-    grep -Fq '/assets/typing-1.1.0.png)' notes.md
+    grep -Fq "/assets/typing-$version.png)" notes.md
     printf '\n### 자주 쓰는 키\n\n' >> notes.md
 fi
 cat >> notes.md <<NOTES
