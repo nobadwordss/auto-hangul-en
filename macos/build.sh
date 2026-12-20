@@ -8,7 +8,7 @@ out=${1:-$(mktemp -d "${TMPDIR:-/tmp}/auto-hangul-en.XXXXXX")}
 app="$out/AutoHangulEn.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources/ko.lproj"
 cp Info.plist "$app/Info.plist"
-cp ../dubeolsik.js "$app/Resources/dubeolsik.js"
+cp "${CORE_DIR:-..}/dubeolsik.js" "$app/Resources/dubeolsik.js"
 printf '%s\n' '"CFBundleName" = "한영 자동";' '"CFBundleDisplayName" = "한영 자동";' \
     '"io.github.nobadwordss.inputmethod.AutoHangulEn" = "한영 자동";' > "$app/Resources/ko.lproj/InfoPlist.strings"
 mkdir -p "$app/Resources/en.lproj"

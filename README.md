@@ -294,7 +294,9 @@ auto-hangul-en learn clear     # 학습 목록 삭제
 
 앞 단어가 모호할 때는 공백 뒤에도 잠시 조합 상태로 유지하고 다음 단어와 함께 한 번만 확정합니다. 터미널로 인식된 입력란과 Kime에서는 공백 전에 F2로 선택하세요.
 
-`git diff에서`, `src에`, `tmux로`처럼 개발 용어 뒤에 조사를 붙일 수 있습니다. `sudo rm`, `git mv`처럼 앞 명령이 분명할 때는 짧은 명령어를 영문으로 우선합니다. 셸에서 명령을 실행하기 전에는 입력 결과를 확인하세요.
+`git diff에서`, `src에`, `tmux로`처럼 개발 용어 뒤에 조사를 붙일 수 있습니다. `sudo rm`, `git mv`처럼 앞 명령이 분명할 때는 짧은 명령어를 영문으로 우선합니다.
+
+**개발판의 명령어 옵션 처리**에서 `rm`은 처음에는 ‘그’로 보입니다. 공백과 하이픈을 누른 뒤 `r`을 입력하면 `rm -r`로 바뀝니다. `cp -r`, `du -sh`, `sh -c`, `dnf -y`, `dd --help`도 같은 방식으로 입력할 수 있습니다. 터미널과 Kime에서도 조합 중인 부분만 바꾸며 이미 확정한 글자는 지우지 않습니다. ‘그 - 사람’, ‘어미 -면’, ‘어미 -데’, ‘어미 -네’는 한글로 유지합니다. 모든 옵션을 인식하지는 않으므로 셸에서 명령을 실행하기 전에 결과를 확인하세요.
 
 ## 브라우저 데모
 
@@ -472,6 +474,7 @@ KDE판은 Fedora 45의 가상 Wayland 세션에서 KWin 6.8.4, Plasma Shell 6.8.
 
 ```sh
 node --test dubeolsik.test.js tests/editor.js
+make compact                         # Node.js와 npm으로 배포용 엔진을 만들고 원본과 키별 결과 비교
 python3 tests/preferences.py
 node tests/stability.js
 node tests/accuracy.js

@@ -200,6 +200,9 @@ def check_demo():
         for actions, expected in [
             (["1kgrhk 1kgdmf emfdjTek."], "1kg과 1kg을 들었다."),
             (["so vhs"], "내 폰"),
+            (["rm -rf b"], "rm -rf b"),
+            (["du -sh djal -aus"], "du -sh 어미 -면"),
+            (["rm -", 0xff08, "tkfka"], "그 사람"),
             (["GitHubfkrh"], "GitHub라고"),
             (["go ", 0xffbf], "해 "),                 # F2 after Space
             (["1kgrhk", 0xff08, "k"], "1kg과"),      # Backspace and retype
@@ -256,7 +259,7 @@ def check(app, hidden=False, korean=False):
                 type_text("sudo dnf upgrade")  # terminals start with plain typing
                 tap(0xff0d)
                 tap(0xff31)  # Hangul
-                type_text("gksrmf go")
+                type_text("rm -rf b djal -aus gksrmf go")
                 tap(0xffbf)  # F2 before Space, without executing a command
                 tap(32)
                 tap(0xff0d)
@@ -270,7 +273,7 @@ def check(app, hidden=False, korean=False):
                     type_text("gksrmf ")
                     time.sleep(.2)
                 subprocess.run(["linux/auto-hangul-en", "default"], check=True, stdout=subprocess.DEVNULL)
-                expected = "sudo dnf upgrade|한글 해 |dkssudgktpdy|auto-hangul-en off gksrmf 한글 "
+                expected = "sudo dnf upgrade|rm -rf b 어미 -면 한글 해 |dkssudgktpdy|auto-hangul-en off gksrmf 한글 "
             elif app == "other-password":
                 # A terminal elsewhere waits for a password; this field cannot tell it apart.
                 import pty, termios

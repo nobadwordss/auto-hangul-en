@@ -6,6 +6,8 @@ on:
       - .github/workflows/macos.yml
       - macos/**
       - dubeolsik.js
+      - Makefile
+      - packaging/compact/**
   workflow_dispatch:
 
 permissions:
@@ -22,6 +24,7 @@ jobs:
       - name: Build, then replay keys through the event handler
         run: |
           node macos/make-cases.js | cmp - macos/cases.tsv
-          bash macos/build.sh "$RUNNER_TEMP/app"
+          make compact
+          CORE_DIR="$PWD/build/compact" bash macos/build.sh "$RUNNER_TEMP/app"
           codesign --verify --strict "$RUNNER_TEMP/app/AutoHangulEn.app"
           "$RUNNER_TEMP/app/AutoHangulEn.app/Contents/MacOS/AutoHangulEn" --self-test macos/cases.tsv

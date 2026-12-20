@@ -67,7 +67,8 @@ for (const commands of [true, false]) {
   test("데모에서 숫자와 구두점은 한 번만 입력 " + (commands ? "(execCommand)" : "(setRangeText)"), () => {
     for (const sample of ["1kg과 1kg을 들었다.", "2.5 kg에서 10kg정도였어요", "120mg/dL를 5μg씩",
       "5°C에서 30km/h로", "안녕.. ㅋ 32 mm", "https://en.example.com/ko", "보고서.xls를",
-      "내 폰", "Windows에서 Chrome으로", "A씨와B씨가"]) {
+      "내 폰", "Windows에서 Chrome으로", "A씨와B씨가", "rm -rf b", "du -sh", "dd --help",
+      "어미 -면", "어미 -데", "그 - 사람", "그 -안녕"]) {
       const { editor, type, key } = demo(commands);
       type(sample);
       assert.equal(key("Enter"), false);

@@ -882,7 +882,9 @@ test("reconsider one verified, adjacent word without touching other text", () =>
   }
   for (const text of ["내 폰 문제가 좀 있어", "내 폰 새 거야", "내 친구 걍 와", "gh repo list al",
     "새 branch를 만들었어", "내 github에서 무엇을 해야 할까",
-    "코드 리뷰 끝나면 merge 해 주세요", "sns 계정", "so far", "to be", "go home", "auto-hangul-en on"]) {
+    "코드 리뷰 끝나면 merge 해 주세요", "sns 계정", "so far", "to be", "go home", "auto-hangul-en on",
+    "rm -rf b", "cp -r a b", "du -sh x", "sh -c x", "dd --help", "dnf -y",
+    "그 사람", "그 - 사람", "그 -안녕", "그 -면", "어미 -네"]) {
     assert.equal(replay(text), text);
   }
   assert.equal(replay("내 폰", false), "so 폰");
@@ -894,6 +896,15 @@ test("reconsider one verified, adjacent word without touching other text", () =>
     assert.equal(s.press("space", pos, before).remove, undefined);
     typeInto(s, "to");
     assert.equal(s.press("break").commit, "to");
+  }
+  for (const [pos, before] of [[3, "나 -"], [4, " 그 -"], [-1, ""]]) {
+    const s = new TypingSession();
+    typeInto(s, "rm");
+    s.press("space", 0);
+    assert.equal(s.press("-").remove, undefined);
+    typeInto(s, "rf");
+    assert.equal(s.lookbackLength, 3);
+    assert.equal(s.press("break", pos, before).remove, undefined);
   }
   const s = new TypingSession();
   typeInto(s, "so");
@@ -999,6 +1010,9 @@ test("native preedit commits a corrected phrase once without client deletion", (
     "ghcr.io/thsi 받기", "naver.com/한글 안녕", "naver.com에서 받기", "vue.js/자바 안녕",
     "a.io/thsi/repo를 받기", "Fkeys 설정", "fKeys 설정", "Fkeys를 설정", "wlan 설정", "wlan0 설정",
     "wlan에 연결", "감지무기", "조혈모세포이식", "시스템소개",
+    // Command options keep their letters unless they look Korean.
+    "ls -al", "grep -rn x", "ls --all", "x --work-dir", "ls -al 해서", "명령어 -al 옵션",
+    "-안녕", "안녕 -안녕", "x -사랑", "부산-울산",
   ]) {
     assert.equal(replay([...keysOf(text), "break"]).output, text);
   }
@@ -1022,6 +1036,31 @@ test("native preedit commits a corrected phrase once without client deletion", (
   assert.deepEqual(replay([..."so vhs", "break"]), { output: "내 폰", shown: "", commits: ["내 폰"] });
   assert.deepEqual(replay("so vhs "), { output: "내 폰 ", shown: "", commits: ["내 폰 "] });
   assert.equal(replay("so vhs ", false).output, "so 폰 ");
+  // IBus supplies no surrounding text on '-'. Terminals and Kime never
+  // supply it, even on Space. Neither path may delete committed text.
+  for (const surrounding of [false, true]) {
+    for (const text of [
+      "rm -rf b", "cp -r a b", "du -sh x", "sh -c x", "dnf -y", "dd --help",
+      "rm --help", "cp -R", "du -h", "sudo rm -rf", "git rm -r", "grep -rn x", "ls -al",
+      "sh -lc x", "du -sch", "du -d 1", "du -hd1", "ls -al -al", "git status -sb", "git log --oneline",
+      "x --work-dir", "명령어 -al 옵션", "그 사람", "그 - 사람", "그 -안녕", "그 -면",
+      "어미 -면", "어미 -데", "어미 -네", "어미 -니", "한글 -미", "문장 -야", "부산-울산",
+      "그 -야", "체 -면", "노 -사람", "여 -미", "명령어 -면", "옵션 -데", "English -네",
+    ]) assert.equal(replay([...keysOf(text), "break"], surrounding).output, text);
+    const run = (...keys) => replay([..."rm ", ...keys], surrounding);
+    assert.equal(run("-", "r", "f").shown, "rm -rf");
+    assert.equal(run("-", "r", "backspace", "backspace", "break").output, "그 ");
+    assert.equal(run("-", "backspace", "-", "r", "f", "break").output, "rm -rf");
+    assert.equal(run("-", "backspace", "toggle", "break").output, "rm ");
+    assert.equal(run("-", "-", "backspace", "break").output, "그 -");
+    assert.equal(run("-", "r", "f", "escape").output, "그 -");
+    assert.equal(run("-", "r", "f", "toggle", "toggle", "break").output, "rm -rf");
+    assert.equal(run("backspace", "break").output, "그");
+    assert.equal(run("-", "break").output, "그 -");
+    assert.equal(run(" ", "-", "r", "f", "break").output, "그  -rf");
+    assert.equal(replay([..."rm", "toggle", ..." -rf", "break"], surrounding).output, "rm -rf");
+    assert.equal(replay([..."rm", "toggle", "toggle", ..." -rf", "break"], surrounding).output, "그 -rf");
+  }
   assert.equal(replay([..."so vhs  to", "break"]).output, "내 폰  to");
   assert.equal(replay("so far ").output, "so far ");
   assert.equal(replay("so  ").output, "so  ");
@@ -1032,6 +1071,38 @@ test("native preedit commits a corrected phrase once without client deletion", (
   for (const k of "so ") s.pressPreedit(k === " " ? "space" : k, 0);
   s.reset();
   assert.equal(s.pressPreedit("break").commit, "");
+});
+
+test("명령어 조합은 사전과 설정 변경을 존중하고 입력란을 옮기면 버린다", () => {
+  const s = new TypingSession();
+  const settings = "learning\ton\n";
+  for (const [config, learned, expected] of [
+    ["word\trm\t지우기\n", "", "지우기 -rf"],
+    ["word\trm\t그\n", "", "그 -rf"],
+    ["", "rm\t그\n", "그 -rf"],
+    ["", "", "rm -rf"],
+  ]) {
+    s.configure(settings + config, learned);
+    let out = "";
+    for (const key of [..."rm -rf", "break"]) {
+      const r = s.pressPreedit(key === " " ? "space" : key);
+      assert.equal(r.remove, undefined);
+      assert.equal(r.learned, undefined);
+      out += r.commit + (r.handled || key === "break" ? "" : key);
+    }
+    assert.equal(out, expected);
+  }
+  for (const key of "rm") s.pressPreedit(key);
+  s.configure("word\trm\t지우기\n", "");
+  assert.equal(s.pressPreedit("space").commit, "지우기");
+  s.configure("", "");
+  for (const key of ["r", "m", "space", "-", "r"]) s.pressPreedit(key);
+  s.resetContext();
+  assert.equal(s.pressPreedit("break").commit, "");
+  assert.equal(s.previousLength, 0);
+  assert.equal(s.lookbackLength, 0);
+  for (const key of "x -EKqnsgo") s.pressPreedit(key === " " ? "space" : key, -1, "", /[A-Z]/.test(key));
+  assert.equal(s.pressPreedit("break").commit, "따분해");
 });
 
 test("개인 사전은 고정하고 학습한 표기는 뒤 단어로 재판단", () => {

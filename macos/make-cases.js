@@ -4,6 +4,10 @@
 const { TypingSession } = require("../dubeolsik.js");
 const F2 = "\x02", BS = "\x08";
 const lines = `dkssudgktpdy dhsmfdms skfTlrk whgspdy
+rm -rf b
+du -sh x
+djal -aus
+rm - tkfka
 ghcr.io/thsi qkerl
 Fkeys tjfwjd
 wlan0 tjfwjd

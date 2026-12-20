@@ -16,6 +16,7 @@ tar xzf "$work/kime.tar.gz" -C "$work"
 cd "$src"
 patch --batch --fuzz=0 -p1 < "$root/linux/kime/kime-3.2.0.patch"
 cp "$root/dubeolsik.js" "$root/linux/kime/auto_hangul.rs" src/engine/core/src/
+if [[ -f "$root/core.sha256" ]]; then cp "$root/core.sha256" .; fi
 # Do not package a daemon, startup files or a global engine library. The C
 # API only generates headers with cbindgen. It does not call bindgen.
 sed -i '/^members = \[/,/^\]/c members = ["src/engine/capi"]' Cargo.toml

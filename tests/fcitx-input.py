@@ -58,6 +58,9 @@ subprocess.run(["fcitx5-remote", "-s", "auto-hangul-en"], check=True)
 assert subprocess.check_output(["fcitx5-remote", "-n"], text=True).strip() == "auto-hangul-en"
 call("SetCapability", "(t)", 64)  # SurroundingText
 replay("Claude Code gkrh Codex", "Claude Code 하고 Codex")
+replay("rm -rf b", "rm -rf b")
+replay("du -sh x", "du -sh x")
+replay("djal -aus", "어미 -면")
 replay("gpt gptrk gptrkffudy", "gpt gpt가 헷갈려요")
 replay([*"gksrmfAPIdhkSDKfmf gksrmfabcfmf", "Shift+F2", " "], "한글API와SDK를 한글abc를 ")
 replay("dudghkz dmddd ddakwdk zzbb aldksb gptzz", "영화ㅋ 응ㅇㅇ ㅇㅇ맞아 ㅋㅋㅠㅠ 미안ㅠ gptㅋㅋ")
@@ -148,6 +151,9 @@ if os.environ.get("AUTO_HANGUL_PACKAGE_TEST") == "1":
     replay("gksrmf", "gksrmf")
     control("app", "@terminal", "on")
     replay("gksrmf", "한글")
+    replay("rm -rf b", "rm -rf b")
+    replay("sh -c x", "sh -c x")
+    replay("djal -sp", "어미 -네")
     replay("so vhs ", "so 폰 ")  # Never edit a previous shell word.
     replay(["g", "o", "F2", " "], "해 ")
 call("DestroyIC")

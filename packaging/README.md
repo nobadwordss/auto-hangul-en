@@ -4,6 +4,10 @@
 
 ## 공개하지 않고 검증하기
 
+GitHub Actions는 `make compact`로 배포용 엔진을 만듭니다. Node.js와 npm이 필요합니다. 잠금 파일에 고정한 빌드 도구를 `build/compact/`에만 설치합니다. 정렬된 영문 사전은 앞 단어와 겹치는 글자 수를, 한글 음절은 앞 음절과의 코드값 차이를 저장합니다. 원래 목록으로 복원되는지 검사하고 Terser로 축소한 뒤, 단위 테스트와 5,508개 문장의 키별 비교를 실행합니다. 결과물은 `build/compact/dubeolsik.js`입니다.
+
+웹 데모와 macOS 앱은 이 파일을 직접 사용합니다. Linux 패키지는 Kime 소스 묶음에 같은 파일과 원본의 SHA-256을 함께 넣고, RPM·DEB 빌드에서 원본이 일치할 때만 IBus와 Fcitx 5에 포함합니다. 일반 소스 설치는 npm 없이 동작합니다. 축소본을 로컬에서 확인하려면 `make compact` 후 `CORE_DIR=build/compact bash tests/desktop.sh light` 또는 `make test-kime CORE_DIR=build/compact`를 실행하세요.
+
 GitHub에서 [Actions → Linux packages](https://github.com/nobadwordss/auto-hangul-en/actions/workflows/packages.yml)로 이동해 **Run workflow**를 선택합니다. 수동 실행에서는 서명 키에 접근하지 않습니다. 브랜치 실행은 [RPM spec](auto-hangul-en.spec)의 버전을 사용합니다. 각 배포판의 설치 파일은 실행 결과의 **Artifacts**에서 받을 수 있습니다.
 
 로컬에서는 Git과 Docker가 있는 x86_64 환경에서 저장소 루트로 이동합니다. 아래 명령 중 필요한 배포판만 실행해도 됩니다. 작업 중인 파일은 먼저 커밋하세요. 빌드 대상은 `HEAD`입니다.

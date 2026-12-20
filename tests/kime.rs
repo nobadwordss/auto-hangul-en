@@ -46,6 +46,26 @@ fn mixed_words_and_boundaries() {
 }
 
 #[test]
+fn command_before_an_option_stays_in_preedit() {
+    let (config, mut engine) = auto();
+    for (keys, expected) in [
+        (vec![R, M, Space, Minus, R, F], "rm -rf"),
+        (vec![D, U, Space, Minus, S, H], "du -sh"),
+        (vec![R, M, Space, Minus, A, U, S], "그 -면"),
+    ] {
+        for key in keys {
+            let ret = engine.press_key(Key::normal(key), &config);
+            assert!(ret.contains(InputResult::CONSUMED | InputResult::HAS_PREEDIT));
+            assert!(engine.commit_str().is_empty());
+        }
+        assert_eq!(engine.preedit_str(), expected);
+        assert_eq!(engine.press_key(Key::normal(Enter), &config), InputResult::HAS_COMMIT);
+        assert_eq!(engine.commit_str(), expected);
+        engine.clear_commit();
+    }
+}
+
+#[test]
 fn correction_shortcuts_and_cancel() {
     let (config, mut engine) = auto();
     type_hangul(&config, &mut engine);

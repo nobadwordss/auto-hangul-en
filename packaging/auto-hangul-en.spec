@@ -65,6 +65,11 @@ an application. Installed Kime modules and login settings are unchanged.
 
 %prep
 %autosetup -a 1
+# Use the bundled release JS only when built from this exact source.
+if test -f kime-3.2.0/core.sha256; then
+    sha256sum -c kime-3.2.0/core.sha256
+    cp kime-3.2.0/src/engine/core/src/dubeolsik.js .
+fi
 
 %build
 %set_build_flags

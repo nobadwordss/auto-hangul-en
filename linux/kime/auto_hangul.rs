@@ -90,7 +90,7 @@ impl AutoHangul {
                 "\nconst session = new Dubeolsik.TypingSession();",
                 "globalThis.autoPolicy = (config, learned, app) => session.configure(config, learned, app);",
                 // Kime can't verify or replace text preceding the cursor.
-                "globalThis.autoPress = (key, shift) => session.press(key, -1, '', shift);"
+                "globalThis.autoPress = (key, shift) => session.pressPreedit(key, -1, '', shift);"
             )))?;
             self.context = Some(context);
         }

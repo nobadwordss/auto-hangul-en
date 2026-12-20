@@ -1,0 +1,7 @@
+{
+  "name": "auto-hangul-en-build",
+  "private": true,
+  "devDependencies": {
+    "terser": "5.46.0"
+  }
+}

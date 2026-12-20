@@ -2,6 +2,7 @@
 # Build the optional Kime flavor locally. Do not install files into the host.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+core=$(realpath "${CORE_DIR:-$root}/dubeolsik.js")
 base="$root/build/kime"
 version=3.2.0
 digest=be0c10830761833eb5b7573beef5065c0e0b77e32c9330ad185ce086332de170
@@ -21,7 +22,7 @@ echo "$digest  kime.tar.gz" | sha256sum -c -
 tar -xzf kime.tar.gz -C "$tmp"
 cd "$tmp/kime-$version"
 patch --batch --fuzz=0 -p1 < "$root/linux/kime/kime-$version.patch"
-cp "$root/dubeolsik.js" "$root/linux/kime/auto_hangul.rs" src/engine/core/src/
+cp "$core" "$root/linux/kime/auto_hangul.rs" src/engine/core/src/
 cp "$root/tests/kime.rs" src/engine/core/tests/auto_hangul.rs
 # Meson uses the workspace's target/ directory for linking and installation.
 export CARGO_TARGET_DIR="$base/target"

@@ -29,6 +29,10 @@ cp /kime/{kime_engine.h,kime_engine.hpp,libkime_engine.a} "$work/kime-engine/"
 tar -xzf /kime/kime-3.2.0.tar.gz -C "$work"
 export CXXFLAGS
 bash packaging/kime/install.sh "$work/kime" "$work/kime-3.2.0" "$work/kime-engine"
+if [[ -f "$work/kime-3.2.0/core.sha256" ]]; then
+    sha256sum -c "$work/kime-3.2.0/core.sha256"
+    export CORE_DIR="$work/kime-3.2.0/src/engine/core/src"
+fi
 export CPPFLAGS="$CPPFLAGS -I$work"
 export QJS_LIBS="$work/libqjs.a -Wl,--exclude-libs,libqjs.a -lm -ldl -pthread"
 make -B install-tools TOOL_SUFFIX=-kime DESTDIR="$work/kime"

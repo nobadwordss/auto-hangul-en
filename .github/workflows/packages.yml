@@ -39,7 +39,9 @@ jobs:
           python3 tests/preferences.py
 
       - name: Prepare Kime sources and static engine
-        run: bash packaging/kime/prepare.sh build/kime-input
+        run: |
+          make compact
+          CORE_DIR=build/compact bash packaging/kime/prepare.sh build/kime-input
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kime-input
